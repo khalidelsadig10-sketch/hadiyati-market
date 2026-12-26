@@ -6,6 +6,10 @@ venv/
 .env
 *.db
 
+# Local MySQL runtime data
+database/mysql_data/
+database/my.ini
+
 # OS & Editors
 .DS_Store
 Thumbs.db
