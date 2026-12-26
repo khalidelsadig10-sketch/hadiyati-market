@@ -166,6 +166,87 @@ let selectedCategory = "all";
 let searchQuery = "";
 let currentRole = authState.user ? authState.user.role : "customer";
 let pendingGallery = []; // array of { url, dataUrl, filename }
+let knownOrderNumbers = new Set();
+let unreadNewOrders = 0;
+let orderPollTimer = null;
+
+function playNewOrderChime() {
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, ctx.currentTime);
+    osc.frequency.setValueAtTime(1174, ctx.currentTime + 0.12);
+    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.45);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    osc.stop(ctx.currentTime + 0.45);
+  } catch {}
+}
+
+function updateAdminNotifBadge() {
+  const navBtn = document.getElementById("adminNavBtn");
+  if (!navBtn) return;
+  navBtn.innerHTML =
+    unreadNewOrders > 0
+      ? `لوحة التحكم <span class="notif-badge">${unreadNewOrders}</span>`
+      : "لوحة التحكم";
+}
+
+function notifyNewOrder(order) {
+  unreadNewOrders += 1;
+  updateAdminNotifBadge();
+  playNewOrderChime();
+  toast(`🔔 طلب جديد: ${order.order_number} من ${order.customer_name} (${fmt(order.total_amount)})`);
+  if ("Notification" in window && Notification.permission === "granted") {
+    try {
+      new Notification("طلب جديد في Hola Gifts 🎁", {
+        body: `رقم الطلب: ${order.order_number}\nالعميل: ${order.customer_name}\nالإجمالي: ${fmt(order.total_amount)}`,
+      });
+    } catch {}
+  }
+}
+
+async function pollNewOrders() {
+  if (!apiOnline || !authState.token || !["admin", "staff"].includes(currentRole)) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/orders`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const latest = await res.json();
+    if (!Array.isArray(latest)) return;
+    const brandNew = latest.filter((o) => !knownOrderNumbers.has(o.order_number));
+    if (knownOrderNumbers.size > 0 && brandNew.length > 0) {
+      brandNew.forEach((o) => notifyNewOrder(o));
+    }
+    latest.forEach((o) => knownOrderNumbers.add(o.order_number));
+    state.orders = latest;
+    saveState();
+    renderAdmin();
+    renderRecentOrders();
+  } catch {}
+}
+
+function startOrderPolling() {
+  if (orderPollTimer) clearInterval(orderPollTimer);
+  state.orders.forEach((o) => knownOrderNumbers.add(o.order_number));
+  if (["admin", "staff"].includes(currentRole)) {
+    if ("Notification" in window && Notification.permission === "default") {
+      Notification.requestPermission().catch(() => {});
+    }
+    orderPollTimer = setInterval(pollNewOrders, 10000);
+  }
+}
+
+function buildCustomerWhatsAppUrl(order) {
+  let phone = String(order.customer_phone || "").replace(/\D/g, "");
+  if (phone.startsWith("0")) phone = "249" + phone.slice(1);
+  const statusText = STATUS_LABELS[order.status] || order.status;
+  const msg = `مرحباً ${order.customer_name} 🎁\nبخصوص طلبك من Hola Gifts رقم: ${order.order_number}\nحالة الطلب الحالية: ${statusText}\nالإجمالي: ${fmt(order.total_amount)}`;
+  return `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`;
+}
 
 function parseGallery(p) {
   let list = [];
@@ -317,7 +398,11 @@ async function tryConnectBackend() {
 
     if (authState.token && ["admin", "staff"].includes(currentRole)) {
       const ordsRes = await fetch(`${API_BASE}/api/orders`, { headers: authHeaders() });
-      if (ordsRes.ok) state.orders = await ordsRes.json();
+      if (ordsRes.ok) {
+        state.orders = await ordsRes.json();
+        state.orders.forEach((o) => knownOrderNumbers.add(o.order_number));
+      }
+      startOrderPolling();
     }
     renderAll();
   } catch {
@@ -337,7 +422,11 @@ function switchView(viewName) {
   const target = document.getElementById(`view-${viewName}`);
   if (target) target.classList.add("active");
   window.scrollTo({ top: 0, behavior: "smooth" });
-  if (viewName === "admin") renderAdmin();
+  if (viewName === "admin") {
+    unreadNewOrders = 0;
+    updateAdminNotifBadge();
+    renderAdmin();
+  }
   if (viewName === "track") renderRecentOrders();
 }
 
@@ -705,6 +794,7 @@ async function handleCheckoutSubmit(e) {
   }
 
   state.orders.unshift(createdOrder);
+  knownOrderNumbers.add(createdOrder.order_number);
   state.cart = [];
   saveState();
   renderAll();
@@ -714,6 +804,8 @@ async function handleCheckoutSubmit(e) {
   switchView("track");
   document.getElementById("trackInput").value = createdOrder.order_number;
   renderOrderTrackResult(createdOrder);
+  // Open WhatsApp prompt reminder subtly
+  if (["admin", "staff"].includes(currentRole)) notifyNewOrder(createdOrder);
 }
 
 /* Order Tracking */
@@ -833,11 +925,14 @@ function renderAdmin() {
         <td><strong>${fmt(o.total_amount)}</strong></td>
         <td><span class="status-badge ${o.status}">${STATUS_LABELS[o.status] || o.status}</span></td>
         <td>
-          <select class="role-select" onchange="updateOrderStatus(${o.id}, this.value)" ${!canEdit ? "disabled" : ""}>
-            ${Object.entries(STATUS_LABELS)
-              .map(([k, v]) => `<option value="${k}" ${o.status === k ? "selected" : ""}>${v}</option>`)
-              .join("")}
-          </select>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <select class="role-select" onchange="updateOrderStatus(${o.id}, this.value)" ${!canEdit ? "disabled" : ""}>
+              ${Object.entries(STATUS_LABELS)
+                .map(([k, v]) => `<option value="${k}" ${o.status === k ? "selected" : ""}>${v}</option>`)
+                .join("")}
+            </select>
+            <a class="btn btn-sm btn-whatsapp" href="${buildCustomerWhatsAppUrl(o)}" target="_blank" rel="noopener" title="تواصل مع العميل عبر واتساب">واتساب</a>
+          </div>
         </td>
       </tr>
     `
