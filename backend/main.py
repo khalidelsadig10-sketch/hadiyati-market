@@ -224,7 +224,11 @@ def list_categories(db: Session = Depends(get_db)):
 # ==================== DELIVERY ZONES ====================
 @app.get("/api/delivery-zones", response_model=List[schemas.DeliveryZoneOut])
 def list_delivery_zones(db: Session = Depends(get_db)):
-    return db.query(models.DeliveryZone).filter(models.DeliveryZone.is_active == True).order_by(models.DeliveryZone.fee.asc()).all()
+    return (
+        db.query(models.DeliveryZone)
+        .order_by(models.DeliveryZone.is_active.desc(), models.DeliveryZone.fee.asc())
+        .all()
+    )
 
 
 @app.post("/api/delivery-zones", response_model=schemas.DeliveryZoneOut, status_code=201)
@@ -236,7 +240,7 @@ def create_delivery_zone(
     name = payload.name.strip()
     if db.query(models.DeliveryZone).filter(models.DeliveryZone.name == name).first():
         raise HTTPException(status_code=400, detail="هذه المنطقة موجودة مسبقاً")
-    zone = models.DeliveryZone(name=name, fee=payload.fee, is_active=True)
+    zone = models.DeliveryZone(name=name, fee=payload.fee, is_active=payload.is_active)
     db.add(zone)
     db.commit()
     db.refresh(zone)
@@ -255,6 +259,7 @@ def update_delivery_zone(
         raise HTTPException(status_code=404, detail="المنطقة غير موجودة")
     zone.name = payload.name.strip()
     zone.fee = payload.fee
+    zone.is_active = payload.is_active
     db.commit()
     db.refresh(zone)
     return zone

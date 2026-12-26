@@ -186,7 +186,8 @@ class ImageUploadPayload(BaseModel):
 
 class DeliveryZoneCreate(BaseModel):
     name: str = Field(..., min_length=2, max_length=120)
-    fee: float = Field(..., ge=0)
+    fee: float = Field(default=0, ge=0)
+    is_active: bool = True
 
 
 class DeliveryZoneOut(DeliveryZoneCreate):

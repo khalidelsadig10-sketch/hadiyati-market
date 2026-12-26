@@ -6,11 +6,12 @@ const STORAGE_KEY = "hola_gifts_state_v1";
 const AUTH_KEY = "hola_gifts_auth_v1";
 
 const DEFAULT_DELIVERY_ZONES = [
-  { id: 1, name: "الخرطوم - وسط", fee: 1500 },
-  { id: 2, name: "الرياض / المنشية", fee: 2000 },
-  { id: 3, name: "الصحافة / المعمورة", fee: 2500 },
-  { id: 4, name: "بحري", fee: 3000 },
-  { id: 5, name: "أم درمان", fee: 3500 },
+  { id: 1, name: "الخرطوم - وسط", fee: 1500, is_active: true },
+  { id: 2, name: "الرياض / المنشية", fee: 2000, is_active: true },
+  { id: 3, name: "الصحافة / المعمورة", fee: 2500, is_active: true },
+  { id: 4, name: "بحري", fee: 3000, is_active: true },
+  { id: 5, name: "أم درمان", fee: 3500, is_active: true },
+  { id: 6, name: "جبل أولياء", fee: 0, is_active: false },
 ];
 
 const DEFAULT_GIFT_WRAPS = [
@@ -588,13 +589,23 @@ function closeCart() {
 /* Checkout */
 function populateDeliveryZoneSelect() {
   const sel = document.getElementById("deliveryZoneSelect");
+  const badgesEl = document.getElementById("zonesStatusPreview");
   if (!sel) return;
   const current = sel.value;
-  const options = state.deliveryZones
-    .map((z) => `<option value="${z.id}">${z.name} (+${fmt(z.fee)})</option>`)
-    .join("");
+  const activeZones = state.deliveryZones.filter((z) => z.is_active !== false);
+  const soonZones = state.deliveryZones.filter((z) => z.is_active === false);
+  const options = [
+    ...activeZones.map((z) => `<option value="${z.id}">✅ ${z.name} (+${fmt(z.fee)})</option>`),
+    ...soonZones.map((z) => `<option value="${z.id}" disabled>⏳ ${z.name} — قريباً (التوصيل غير متاح حالياً)</option>`),
+  ].join("");
   sel.innerHTML = options + `<option value="custom">📍 منطقة أخرى (سأكتب مكاني بالأسفل — يُؤكد السعر مع المتجر)</option>`;
   if (current) sel.value = current;
+
+  if (badgesEl) {
+    const activeHtml = activeZones.map((z) => `<span class="zone-pill active">✅ ${z.name}</span>`).join("");
+    const soonHtml = soonZones.map((z) => `<span class="zone-pill soon">⏳ قريباً: ${z.name}</span>`).join("");
+    badgesEl.innerHTML = activeHtml + soonHtml;
+  }
 }
 
 function getSelectedZone() {
@@ -880,20 +891,53 @@ function renderAdmin() {
   if (zonesList) {
     zonesList.innerHTML = state.deliveryZones
       .map(
-        (z) => `
-        <div class="setting-item">
-          <div><strong>📍 ${z.name}</strong><span>ترحيل: ${fmt(z.fee)}</span></div>
-          <div style="display:flex;gap:6px;">
+        (z) => {
+          const active = z.is_active !== false;
+          return `
+        <div class="setting-item" style="flex-direction:column;align-items:stretch;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+            <div>
+              <strong>📍 ${z.name}</strong>
+              <span>${active ? `ترحيل: ${fmt(z.fee)}` : "سيكون متاحاً قريباً"}</span>
+            </div>
+            <span class="zone-pill ${active ? "active" : "soon"}">${active ? "متاح الآن" : "قريباً"}</span>
+          </div>
+          <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+            <button class="btn btn-sm btn-outline" onclick="toggleDeliveryZone(${z.id})" ${!isAdmin ? "disabled" : ""}>${active ? "⏳ اجعله قريباً" : "✅ تفعيل التوصيل"}</button>
             <button class="btn btn-sm btn-outline" onclick="editDeliveryZone(${z.id})" ${!isAdmin ? "disabled" : ""}>تعديل</button>
             <button class="btn btn-sm btn-danger" onclick="deleteDeliveryZone(${z.id})" ${!isAdmin ? "disabled" : ""}>حذف</button>
           </div>
-        </div>`
+        </div>`;
+        }
       )
       .join("");
   }
 
   populateDeliveryZoneSelect();
 }
+
+window.toggleDeliveryZone = async function (id) {
+  const zone = state.deliveryZones.find((z) => Number(z.id) === Number(id));
+  if (!zone) return;
+  const nextActive = zone.is_active === false;
+  if (apiOnline) {
+    try {
+      const res = await fetch(`${API_BASE}/api/delivery-zones/${id}`, {
+        method: "PATCH",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ name: zone.name, fee: Number(zone.fee) || 0, is_active: nextActive }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        toast("التعديل متاح للمدير (Admin) فقط");
+        return;
+      }
+    } catch {}
+  }
+  zone.is_active = nextActive;
+  saveState();
+  renderAdmin();
+  toast(nextActive ? `تم تفعيل التوصيل لمنطقة "${zone.name}"` : `تم تحويل "${zone.name}" إلى: قريباً`);
+};
 
 window.editDeliveryZone = async function (id) {
   const zone = state.deliveryZones.find((z) => Number(z.id) === Number(id));
@@ -912,7 +956,7 @@ window.editDeliveryZone = async function (id) {
       const res = await fetch(`${API_BASE}/api/delivery-zones/${id}`, {
         method: "PATCH",
         headers: authHeaders({ "Content-Type": "application/json" }),
-        body: JSON.stringify({ name: newName.trim(), fee: newFee }),
+        body: JSON.stringify({ name: newName.trim(), fee: newFee, is_active: zone.is_active !== false }),
       });
       if (res.status === 401 || res.status === 403) {
         toast("التعديل متاح للمدير (Admin) فقط");
@@ -1377,13 +1421,14 @@ document.addEventListener("DOMContentLoaded", () => {
     e.preventDefault();
     const name = document.getElementById("zoneNameInput").value.trim();
     const fee = Number(document.getElementById("zoneFeeInput").value) || 0;
+    const is_active = document.getElementById("zoneActiveInput").value === "true";
     let created = null;
     if (apiOnline) {
       try {
         const res = await fetch(`${API_BASE}/api/delivery-zones`, {
           method: "POST",
           headers: authHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({ name, fee }),
+          body: JSON.stringify({ name, fee, is_active }),
         });
         if (res.status === 401 || res.status === 403) {
           toast("الإضافة متاحة للمدير (Admin) فقط");
@@ -1392,11 +1437,11 @@ document.addEventListener("DOMContentLoaded", () => {
         if (res.ok) created = await res.json();
       } catch {}
     }
-    state.deliveryZones.push(created || { id: Date.now(), name, fee });
+    state.deliveryZones.push(created || { id: Date.now(), name, fee, is_active });
     saveState();
     e.target.reset();
     renderAdmin();
-    toast(`تمت إضافة منطقة التوصيل: ${name}`);
+    toast(is_active ? `تمت إضافة منطقة التوصيل: ${name}` : `تمت إضافة "${name}" كمنطقة قريباً`);
   });
 
   document.getElementById("productForm").addEventListener("submit", handleProductFormSubmit);

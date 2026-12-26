@@ -229,7 +229,11 @@
             <h3>إضافة منطقة توصيل وسعر الترحيل</h3>
             <form id="addZoneForm" class="inline-form">
               <input id="zoneNameInput" type="text" required placeholder="مثال: الرياض / المنشية" />
-              <input id="zoneFeeInput" type="number" min="0" required placeholder="سعر الترحيل (ج.س)" />
+              <input id="zoneFeeInput" type="number" min="0" value="0" placeholder="سعر الترحيل (ج.س)" />
+              <select id="zoneActiveInput" class="role-select">
+                <option value="true">✅ متاح للتوصيل</option>
+                <option value="false">⏳ قريباً</option>
+              </select>
               <button type="submit" class="btn btn-primary">+ إضافة</button>
             </form>
             <div id="adminZonesList" class="settings-list"></div>
@@ -292,6 +296,7 @@
         <div class="field full" id="zoneFieldWrap">
           <label for="deliveryZoneSelect">المنطقة (لتحديد سعر الترحيل — أو اختر «منطقة أخرى» واكتب موقعك)</label>
           <select id="deliveryZoneSelect"></select>
+          <div id="zonesStatusPreview" class="zones-badges"></div>
         </div>
         <div class="field full" id="addressFieldWrap">
           <label for="custAddress">مكان التوصيل بالتفصيل (المنطقة، الحي، الشارع، أقرب معلم) *</label>
