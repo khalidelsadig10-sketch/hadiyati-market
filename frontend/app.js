@@ -220,12 +220,23 @@ function authHeaders(extra = {}) {
 function updateAuthUI() {
   const btn = document.getElementById("authBtn");
   const roleSelect = document.getElementById("roleSelect");
+  const adminNavBtn = document.getElementById("adminNavBtn");
   if (authState.user) {
     btn.textContent = `خروج (${authState.user.full_name})`;
     currentRole = authState.user.role;
     roleSelect.value = currentRole;
   } else {
     btn.textContent = "تسجيل الدخول";
+    currentRole = "customer";
+    roleSelect.value = "customer";
+  }
+  const canSeeAdmin = currentRole === "admin" || currentRole === "staff";
+  if (adminNavBtn) adminNavBtn.classList.toggle("hidden", !canSeeAdmin);
+  if (!canSeeAdmin) {
+    const adminView = document.getElementById("view-admin");
+    if (adminView && adminView.classList.contains("active")) {
+      switchView("store");
+    }
   }
 }
 
@@ -315,6 +326,11 @@ async function tryConnectBackend() {
 
 /* Navigation */
 function switchView(viewName) {
+  if (viewName === "admin" && currentRole !== "admin" && currentRole !== "staff") {
+    toast("لوحة التحكم مخصصة للمدير والموظفين فقط — يرجى تسجيل الدخول");
+    document.getElementById("authModal").classList.remove("hidden");
+    return;
+  }
   document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
   document.querySelectorAll(".nav-btn").forEach((b) => b.classList.toggle("active", b.dataset.view === viewName));
   const target = document.getElementById(`view-${viewName}`);

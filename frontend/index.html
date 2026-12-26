@@ -26,12 +26,12 @@
       <nav class="nav-links" aria-label="التنقل الرئيسي">
         <button class="nav-btn active" data-view="store">المتجر</button>
         <button class="nav-btn" data-view="track">تتبع الطلب</button>
-        <button class="nav-btn" data-view="admin">لوحة التحكم</button>
+        <button id="adminNavBtn" class="nav-btn hidden" data-view="admin">لوحة التحكم</button>
       </nav>
 
       <div class="nav-actions">
         <span id="apiBadge" class="api-badge" title="حالة الاتصال بالـ Backend">وضع العرض المحلي</span>
-        <select id="roleSelect" class="role-select" aria-label="تبديل الصلاحية">
+        <select id="roleSelect" class="role-select hidden" aria-label="تبديل الصلاحية">
           <option value="customer">عميل (Customer)</option>
           <option value="staff">موظف (Staff)</option>
           <option value="admin">مدير (Admin)</option>
