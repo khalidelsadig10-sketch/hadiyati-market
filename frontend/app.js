@@ -590,16 +590,18 @@ function populateDeliveryZoneSelect() {
   const sel = document.getElementById("deliveryZoneSelect");
   if (!sel) return;
   const current = sel.value;
-  sel.innerHTML = state.deliveryZones
+  const options = state.deliveryZones
     .map((z) => `<option value="${z.id}">${z.name} (+${fmt(z.fee)})</option>`)
     .join("");
+  sel.innerHTML = options + `<option value="custom">📍 منطقة أخرى (سأكتب مكاني بالأسفل — يُؤكد السعر مع المتجر)</option>`;
   if (current) sel.value = current;
 }
 
 function getSelectedZone() {
   const sel = document.getElementById("deliveryZoneSelect");
-  const id = sel ? Number(sel.value) : null;
-  return state.deliveryZones.find((z) => Number(z.id) === id) || state.deliveryZones[0] || null;
+  if (!sel || sel.value === "custom") return null;
+  const id = Number(sel.value);
+  return state.deliveryZones.find((z) => Number(z.id) === id) || null;
 }
 
 function updateCheckoutSummary() {
@@ -609,14 +611,21 @@ function updateCheckoutSummary() {
   document.getElementById("custAddress").required = fulfillment === "delivery";
 
   const { subtotal, wrapFee } = getCartTotals();
+  const isCustomZone = document.getElementById("deliveryZoneSelect")?.value === "custom";
   const zone = fulfillment === "delivery" ? getSelectedZone() : null;
-  const deliveryFee = fulfillment === "delivery" ? (zone ? Number(zone.fee) : DELIVERY_FEE) : 0;
+  const deliveryFee = fulfillment === "delivery" ? (isCustomZone ? 0 : zone ? Number(zone.fee) : 0) : 0;
   const total = subtotal + wrapFee + deliveryFee;
 
   document.getElementById("checkoutSummary").innerHTML = `
     <div class="summary-line"><span>قيمة المنتجات</span><strong>${fmt(subtotal)}</strong></div>
     <div class="summary-line"><span>رسوم التغليف</span><strong>${fmt(wrapFee)}</strong></div>
-    <div class="summary-line"><span>${fulfillment === "delivery" ? `الترحيل (${zone ? zone.name : "-"})` : "استلام من المتجر"}</span><strong>${fmt(deliveryFee)}</strong></div>
+    <div class="summary-line"><span>${
+      fulfillment === "pickup"
+        ? "استلام من المتجر"
+        : isCustomZone
+          ? "الترحيل (حسب موقعك — يُؤكد عند التواصل)"
+          : `الترحيل (${zone ? zone.name : "-"})`
+    }</span><strong>${isCustomZone && fulfillment === "delivery" ? "يُحدد لاحقاً" : fmt(deliveryFee)}</strong></div>
     <hr style="border:0;border-top:1px solid #cbd5e1;margin:8px 0;" />
     <div class="summary-line" style="font-size:16px;color:var(--pink);"><span>الإجمالي النهائي</span><strong>${fmt(total)}</strong></div>
   `;
@@ -874,7 +883,10 @@ function renderAdmin() {
         (z) => `
         <div class="setting-item">
           <div><strong>📍 ${z.name}</strong><span>ترحيل: ${fmt(z.fee)}</span></div>
-          <button class="btn btn-sm btn-danger" onclick="deleteDeliveryZone(${z.id})" ${!isAdmin ? "disabled" : ""}>حذف</button>
+          <div style="display:flex;gap:6px;">
+            <button class="btn btn-sm btn-outline" onclick="editDeliveryZone(${z.id})" ${!isAdmin ? "disabled" : ""}>تعديل</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteDeliveryZone(${z.id})" ${!isAdmin ? "disabled" : ""}>حذف</button>
+          </div>
         </div>`
       )
       .join("");
@@ -882,6 +894,38 @@ function renderAdmin() {
 
   populateDeliveryZoneSelect();
 }
+
+window.editDeliveryZone = async function (id) {
+  const zone = state.deliveryZones.find((z) => Number(z.id) === Number(id));
+  if (!zone) return;
+  const newName = prompt("اسم المنطقة:", zone.name);
+  if (newName === null || !newName.trim()) return;
+  const newFeeStr = prompt("سعر الترحيل (ج.س):", String(zone.fee));
+  if (newFeeStr === null) return;
+  const newFee = Number(newFeeStr);
+  if (Number.isNaN(newFee) || newFee < 0) {
+    toast("يرجى إدخال سعر صحيح");
+    return;
+  }
+  if (apiOnline) {
+    try {
+      const res = await fetch(`${API_BASE}/api/delivery-zones/${id}`, {
+        method: "PATCH",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ name: newName.trim(), fee: newFee }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        toast("التعديل متاح للمدير (Admin) فقط");
+        return;
+      }
+    } catch {}
+  }
+  zone.name = newName.trim();
+  zone.fee = newFee;
+  saveState();
+  renderAdmin();
+  toast(`تم تعديل سعر التوصيل لمنطقة "${zone.name}" إلى ${fmt(newFee)}`);
+};
 
 window.deleteGiftWrap = async function (id) {
   if (apiOnline) {

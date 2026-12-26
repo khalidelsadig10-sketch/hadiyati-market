@@ -243,6 +243,23 @@ def create_delivery_zone(
     return zone
 
 
+@app.patch("/api/delivery-zones/{zone_id}", response_model=schemas.DeliveryZoneOut)
+def update_delivery_zone(
+    zone_id: int,
+    payload: schemas.DeliveryZoneCreate,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("admin")),
+):
+    zone = db.query(models.DeliveryZone).filter(models.DeliveryZone.id == zone_id).first()
+    if not zone:
+        raise HTTPException(status_code=404, detail="المنطقة غير موجودة")
+    zone.name = payload.name.strip()
+    zone.fee = payload.fee
+    db.commit()
+    db.refresh(zone)
+    return zone
+
+
 @app.delete("/api/delivery-zones/{zone_id}")
 def delete_delivery_zone(
     zone_id: int,
@@ -447,9 +464,9 @@ def create_order(
                 delivery_fee = float(zone.fee)
                 delivery_address_text = f"{zone.name} - {delivery_address_text}" if delivery_address_text else zone.name
             else:
-                delivery_fee = DELIVERY_FEE
+                delivery_fee = 0.0
         else:
-            delivery_fee = DELIVERY_FEE
+            delivery_fee = 0.0
     total = subtotal + wrap_fee + delivery_fee
     order_number = f"HL-{random.randint(10000, 99999)}"
 

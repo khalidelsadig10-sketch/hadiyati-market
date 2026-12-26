@@ -73,11 +73,13 @@ def run_tests():
         assert updated.price == 5500
 
         # 6. Create Delivery Order & Check Stock Decrement
+        zones = main.list_delivery_zones(db)
         order = main.create_order(
             schemas.OrderCreate(
                 customer_name="أحمد",
                 customer_phone="0912345678",
                 fulfillment_type="delivery",
+                delivery_zone_id=zones[0].id,
                 delivery_address="الخرطوم",
                 items=[schemas.OrderItemCreate(product_id=new_prod.id, quantity=2, gift_wrap="تغليف وردي فاخر", greeting_card="مبروك")],
             ),
@@ -85,7 +87,7 @@ def run_tests():
             cust_tok.user,
         )
         assert order.order_number.startswith("HL-")
-        assert order.total_amount == (5500 * 2) + (1000 * 2) + 1500
+        assert order.total_amount == (5500 * 2) + (1000 * 2) + float(zones[0].fee)
         db.refresh(updated)
         assert updated.stock_qty == 8
 
