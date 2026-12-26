@@ -1,6 +1,7 @@
 import base64
 import os
 import random
+import time
 import uuid
 from typing import List, Optional
 
@@ -152,8 +153,17 @@ def seed_database():
 
 @app.on_event("startup")
 def on_startup():
-    Base.metadata.create_all(bind=engine)
-    seed_database()
+    last_err = None
+    for attempt in range(1, 16):
+        try:
+            Base.metadata.create_all(bind=engine)
+            seed_database()
+            return
+        except Exception as err:
+            last_err = err
+            print(f"[startup] Waiting for database (attempt {attempt}/15): {err}")
+            time.sleep(1.5)
+    raise last_err
 
 
 @app.get("/")
