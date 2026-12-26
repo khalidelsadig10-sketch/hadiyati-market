@@ -32,4 +32,30 @@ class HolaApiService {
     final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
     return OrderSummary.fromJson(data);
   }
+
+  Future<OrderSummary> createOrder({
+    required String customerName,
+    required String customerPhone,
+    required String fulfillmentType,
+    String? deliveryAddress,
+    required List<Map<String, dynamic>> items,
+  }) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/api/orders'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({
+        'customer_name': customerName,
+        'customer_phone': customerPhone,
+        'fulfillment_type': fulfillmentType,
+        'delivery_address': fulfillmentType == 'delivery' ? deliveryAddress : null,
+        'payment_method': 'cod',
+        'items': items,
+      }),
+    );
+    if (res.statusCode != 201 && res.statusCode != 200) {
+      throw Exception('تعذر إتمام الطلب (${res.statusCode})');
+    }
+    final Map<String, dynamic> data = jsonDecode(utf8.decode(res.bodyBytes));
+    return OrderSummary.fromJson(data);
+  }
 }
