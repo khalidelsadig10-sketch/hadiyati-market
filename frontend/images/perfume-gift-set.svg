@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 280" width="400" height="280">
+  <defs>
+    <linearGradient id="bg3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
+    <linearGradient id="bottle3" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ff80ab"/>
+      <stop offset="50%" stop-color="#f8bbd0"/>
+      <stop offset="100%" stop-color="#4fc3f7"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="280" fill="url(#bg3)"/>
+  <circle cx="200" cy="145" r="92" fill="#e91e63" opacity="0.18"/>
+  <circle cx="270" cy="95" r="56" fill="#4fc3f7" opacity="0.14"/>
+  <ellipse cx="200" cy="236" rx="70" ry="12" fill="#000000" opacity="0.35"/>
+  <rect x="178" y="54" width="44" height="28" rx="6" fill="#f8fafc"/>
+  <rect x="188" y="82" width="24" height="14" fill="#cbd5e1"/>
+  <rect x="142" y="96" width="116" height="132" rx="22" fill="url(#bottle3)"/>
+  <rect x="160" y="132" width="80" height="58" rx="10" fill="#ffffff" opacity="0.92"/>
+  <text x="200" y="158" font-family="Cairo, Arial, sans-serif" font-size="14" font-weight="800" fill="#0f172a" text-anchor="middle">HOLA</text>
+  <text x="200" y="176" font-family="Cairo, Arial, sans-serif" font-size="10" font-weight="600" fill="#e91e63" text-anchor="middle">SIGNATURE</text>
+  <circle cx="116" cy="84" r="4" fill="#4fc3f7"/>
+  <circle cx="294" cy="176" r="5" fill="#ff6b9d"/>
+</svg>

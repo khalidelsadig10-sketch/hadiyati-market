@@ -1,0 +1,367 @@
+import os
+import random
+from typing import List, Optional
+
+from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.orm import Session
+
+import auth
+import models
+import schemas
+from database import Base, SessionLocal, engine, get_db
+
+DELIVERY_FEE = 1500.0
+GIFT_WRAP_FEE = 1000.0
+
+app = FastAPI(
+    title="Hola Gifts – Online Store API",
+    description="Backend API لمتجر هولا للهدايا (المنتجات، السلة، الطلبات، التوصيل والاستلام، ولوحة التحكم)",
+    version="1.0.0",
+)
+
+origins = os.getenv("ALLOWED_ORIGINS", "*").split(",")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[o.strip() for o in origins] if origins != ["*"] else ["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+
+def seed_database():
+    db = SessionLocal()
+    try:
+        if db.query(models.User).count() == 0:
+            db.add_all(
+                [
+                    models.User(
+                        full_name="مدير متجر هولا",
+                        email="admin@holagifts.com",
+                        phone="0912345678",
+                        password_hash=auth.hash_password("admin123"),
+                        role="admin",
+                    ),
+                    models.User(
+                        full_name="موظف الطلبات",
+                        email="staff@holagifts.com",
+                        phone="0912000000",
+                        password_hash=auth.hash_password("staff123"),
+                        role="staff",
+                    ),
+                ]
+            )
+            db.commit()
+
+        if db.query(models.Category).count() == 0:
+            categories = [
+                models.Category(name_ar="بوكسات الهدايا", name_en="Gift Boxes", slug="gift-boxes", icon="🎁", sort_order=1),
+                models.Category(name_ar="الورود والباقات", name_en="Flowers", slug="flowers", icon="🌹", sort_order=2),
+                models.Category(name_ar="العطور", name_en="Perfumes", slug="perfumes", icon="✨", sort_order=3),
+                models.Category(name_ar="الشوكولاتة", name_en="Chocolates", slug="chocolates", icon="🍫", sort_order=4),
+                models.Category(name_ar="إكسسوارات وهدايا", name_en="Accessories", slug="accessories", icon="🎀", sort_order=5),
+            ]
+            db.add_all(categories)
+            db.commit()
+
+        if db.query(models.Product).count() == 0:
+            cats = {c.slug: c.id for c in db.query(models.Category).all()}
+            products = [
+                models.Product(
+                    category_id=cats.get("gift-boxes"),
+                    name="بوكس السعادة الملكي",
+                    description="بوكس هدايا فاخر يضم عطر ناعم، شوكولاتة بلجيكية، وبطاقة إهداء مكتوبة بعناية.",
+                    price=14500, old_price=17000, stock_qty=12, image_emoji="🎁",
+                    badge="الأكثر مبيعاً", accent="pink", is_featured=True,
+                ),
+                models.Product(
+                    category_id=cats.get("flowers"),
+                    name="باقة الورد الوردي الفاخرة",
+                    description="تنسيق أنيق من الورد الجوري الوردي مع تغليف حريري وشريط ستان أزرق.",
+                    price=9500, stock_qty=18, image_emoji="💐",
+                    badge="توصيل سريع", accent="blue", is_featured=True,
+                ),
+                models.Product(
+                    category_id=cats.get("perfumes"),
+                    name="طقم عطر هولا سيجنتشر",
+                    description="عطر زهري فاخر يدوم طويلاً داخل علبة إهداء أنيقة مناسبة لكل المناسبات.",
+                    price=18500, old_price=21000, stock_qty=7, image_emoji="🧴",
+                    badge="خصم خاص", accent="dark", is_featured=True,
+                ),
+                models.Product(
+                    category_id=cats.get("chocolates"),
+                    name="صندوق الشوكولاتة البلجيكية",
+                    description="تشكيلة مميزة من 24 قطعة شوكولاتة فاخرة بنكهات البندق والكراميل.",
+                    price=8200, stock_qty=25, image_emoji="🍫",
+                    accent="pink", is_featured=False,
+                ),
+                models.Product(
+                    category_id=cats.get("gift-boxes"),
+                    name="بوكس عيد الميلاد المميز",
+                    description="هدية متكاملة لأعياد الميلاد مع بالون هيليوم، مج حراري، وشوكولاتة.",
+                    price=12000, old_price=13800, stock_qty=10, image_emoji="🎂",
+                    badge="جديد", accent="blue", is_featured=True,
+                ),
+                models.Product(
+                    category_id=cats.get("accessories"),
+                    name="طقم ساعة وإسوارة هدايا",
+                    description="طقم إكسسوارات أنيق بتصميم عصري داخل علبة مخملية جاهزة للإهداء.",
+                    price=16500, stock_qty=4, image_emoji="⌚",
+                    badge="كمية محدودة", accent="dark", is_featured=False,
+                ),
+            ]
+            db.add_all(products)
+            db.commit()
+    finally:
+        db.close()
+
+
+@app.on_event("startup")
+def on_startup():
+    Base.metadata.create_all(bind=engine)
+    seed_database()
+
+
+@app.get("/")
+def root():
+    return {"service": "Hola Gifts API", "status": "ok", "docs": "/docs"}
+
+
+# ==================== AUTH ====================
+@app.post("/api/auth/register", response_model=schemas.TokenOut, status_code=201)
+def register_user(payload: schemas.UserRegister, db: Session = Depends(get_db)):
+    email = payload.email.strip().lower()
+    if db.query(models.User).filter(models.User.email == email).first():
+        raise HTTPException(status_code=400, detail="البريد الإلكتروني مسجل مسبقاً")
+    user = models.User(
+        full_name=payload.full_name.strip(),
+        email=email,
+        phone=payload.phone.strip() if payload.phone else None,
+        password_hash=auth.hash_password(payload.password),
+        role="customer",
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    token = auth.create_access_token(user.id, user.role, user.email)
+    return schemas.TokenOut(access_token=token, user=user)
+
+
+@app.post("/api/auth/login", response_model=schemas.TokenOut)
+def login_user(payload: schemas.UserLogin, db: Session = Depends(get_db)):
+    email = payload.email.strip().lower()
+    user = db.query(models.User).filter(models.User.email == email, models.User.is_active == True).first()
+    if not user or not auth.verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=401, detail="البريد الإلكتروني أو كلمة المرور غير صحيحة")
+    token = auth.create_access_token(user.id, user.role, user.email)
+    return schemas.TokenOut(access_token=token, user=user)
+
+
+@app.get("/api/auth/me", response_model=schemas.UserOut)
+def get_me(user: models.User = Depends(auth.get_current_user)):
+    return user
+
+
+@app.get("/api/my-orders", response_model=List[schemas.OrderOut])
+def my_orders(user: models.User = Depends(auth.get_current_user), db: Session = Depends(get_db)):
+    return (
+        db.query(models.Order)
+        .filter(models.Order.user_id == user.id)
+        .order_by(models.Order.created_at.desc())
+        .all()
+    )
+
+
+@app.get("/api/categories", response_model=List[schemas.CategoryOut])
+def list_categories(db: Session = Depends(get_db)):
+    return db.query(models.Category).order_by(models.Category.sort_order.asc()).all()
+
+
+@app.get("/api/products", response_model=List[schemas.ProductOut])
+def list_products(
+    category_id: Optional[int] = Query(default=None),
+    search: Optional[str] = Query(default=None),
+    featured: Optional[bool] = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    q = db.query(models.Product).filter(models.Product.is_active == True)
+    if category_id is not None:
+        q = q.filter(models.Product.category_id == category_id)
+    if featured is not None:
+        q = q.filter(models.Product.is_featured == featured)
+    if search:
+        term = f"%{search.strip()}%"
+        q = q.filter(models.Product.name.ilike(term) | models.Product.description.ilike(term))
+    return q.order_by(models.Product.id.desc()).all()
+
+
+@app.post("/api/products", response_model=schemas.ProductOut, status_code=201)
+def create_product(
+    payload: schemas.ProductCreate,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("admin")),
+):
+    product = models.Product(**payload.model_dump())
+    db.add(product)
+    db.commit()
+    db.refresh(product)
+    return product
+
+
+@app.patch("/api/products/{product_id}", response_model=schemas.ProductOut)
+def update_product(
+    product_id: int,
+    payload: schemas.ProductUpdate,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("admin")),
+):
+    product = db.query(models.Product).filter(models.Product.id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="المنتج غير موجود")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(product, key, value)
+    db.commit()
+    db.refresh(product)
+    return product
+
+
+@app.delete("/api/products/{product_id}")
+def delete_product(
+    product_id: int,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("admin")),
+):
+    product = db.query(models.Product).filter(models.Product.id == product_id).first()
+    if not product:
+        raise HTTPException(status_code=404, detail="المنتج غير موجود")
+    db.delete(product)
+    db.commit()
+    return {"deleted": True, "id": product_id}
+
+
+@app.get("/api/orders", response_model=List[schemas.OrderOut])
+def list_orders(
+    status: Optional[str] = Query(default=None),
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("admin", "staff")),
+):
+    q = db.query(models.Order)
+    if status:
+        q = q.filter(models.Order.status == status)
+    return q.order_by(models.Order.created_at.desc()).all()
+
+
+@app.get("/api/orders/{order_number}", response_model=schemas.OrderOut)
+def get_order_by_number(order_number: str, db: Session = Depends(get_db)):
+    order = db.query(models.Order).filter(models.Order.order_number == order_number.strip().upper()).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="الطلب غير موجود")
+    return order
+
+
+@app.post("/api/orders", response_model=schemas.OrderOut, status_code=201)
+def create_order(
+    payload: schemas.OrderCreate,
+    db: Session = Depends(get_db),
+    current_user: Optional[models.User] = Depends(auth.get_optional_user),
+):
+    if payload.fulfillment_type == "delivery" and not (payload.delivery_address or "").strip():
+        raise HTTPException(status_code=400, detail="يرجى إدخال عنوان التوصيل")
+
+    subtotal = 0.0
+    wrap_fee = 0.0
+    order_items = []
+
+    for item in payload.items:
+        product = db.query(models.Product).filter(models.Product.id == item.product_id).first()
+        if not product:
+            raise HTTPException(status_code=404, detail=f"المنتج رقم {item.product_id} غير موجود")
+        if product.stock_qty < item.quantity:
+            raise HTTPException(status_code=400, detail=f"الكمية المتوفرة من {product.name} غير كافية")
+
+        line_total = float(product.price) * item.quantity
+        subtotal += line_total
+        if item.gift_wrap and item.gift_wrap != "بدون تغليف":
+            wrap_fee += GIFT_WRAP_FEE * item.quantity
+
+        product.stock_qty -= item.quantity
+        order_items.append(
+            models.OrderItem(
+                product_id=product.id,
+                product_name=product.name,
+                unit_price=float(product.price),
+                quantity=item.quantity,
+                gift_wrap=item.gift_wrap,
+                greeting_card=item.greeting_card,
+                line_total=line_total,
+            )
+        )
+
+    delivery_fee = DELIVERY_FEE if payload.fulfillment_type == "delivery" else 0.0
+    total = subtotal + wrap_fee + delivery_fee
+    order_number = f"HL-{random.randint(10000, 99999)}"
+
+    order = models.Order(
+        order_number=order_number,
+        user_id=current_user.id if current_user else None,
+        customer_name=payload.customer_name.strip(),
+        customer_phone=payload.customer_phone.strip(),
+        fulfillment_type=payload.fulfillment_type,
+        delivery_address=payload.delivery_address.strip() if payload.delivery_address else None,
+        payment_method=payload.payment_method,
+        delivery_fee=delivery_fee,
+        wrap_fee=wrap_fee,
+        subtotal=subtotal,
+        total_amount=total,
+        gift_message=payload.gift_message,
+        status="pending",
+        notes=payload.notes,
+        items=order_items,
+        history=[models.OrderStatusHistory(status="pending", note="تم استلام الطلب بنجاح")],
+    )
+    db.add(order)
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+@app.patch("/api/orders/{order_id}/status", response_model=schemas.OrderOut)
+def update_order_status(
+    order_id: int,
+    payload: schemas.OrderStatusUpdate,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("admin", "staff")),
+):
+    order = db.query(models.Order).filter(models.Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="الطلب غير موجود")
+    order.status = payload.status
+    db.add(
+        models.OrderStatusHistory(
+            order_id=order.id,
+            status=payload.status,
+            note=payload.note or f"تحديث الحالة إلى {payload.status}",
+        )
+    )
+    db.commit()
+    db.refresh(order)
+    return order
+
+
+@app.get("/api/dashboard/stats", response_model=schemas.DashboardStats)
+def dashboard_stats(
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("admin", "staff")),
+):
+    products = db.query(models.Product).all()
+    orders = db.query(models.Order).all()
+    return schemas.DashboardStats(
+        total_products=len(products),
+        low_stock_products=sum(1 for p in products if p.stock_qty <= 5),
+        total_orders=len(orders),
+        pending_orders=sum(1 for o in orders if o.status in ("pending", "confirmed")),
+        preparing_orders=sum(1 for o in orders if o.status in ("preparing", "ready", "out_for_delivery", "ready_for_pickup")),
+        completed_orders=sum(1 for o in orders if o.status in ("delivered", "picked_up")),
+        total_revenue=sum(float(o.total_amount) for o in orders if o.status != "cancelled"),
+    )

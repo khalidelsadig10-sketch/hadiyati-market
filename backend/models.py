@@ -1,0 +1,112 @@
+from datetime import datetime
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    String,
+    Text,
+)
+from sqlalchemy.orm import relationship
+
+from database import Base
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    full_name = Column(String(120), nullable=False)
+    email = Column(String(160), unique=True, nullable=False, index=True)
+    phone = Column(String(30), nullable=True)
+    password_hash = Column(String(255), nullable=False)
+    role = Column(String(20), nullable=False, default="customer")  # customer | staff | admin
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class Category(Base):
+    __tablename__ = "categories"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name_ar = Column(String(100), nullable=False)
+    name_en = Column(String(100), nullable=True)
+    slug = Column(String(120), unique=True, nullable=False, index=True)
+    icon = Column(String(32), default="🎁")
+    sort_order = Column(Integer, default=0)
+
+    products = relationship("Product", back_populates="category")
+
+
+class Product(Base):
+    __tablename__ = "products"
+
+    id = Column(Integer, primary_key=True, index=True)
+    category_id = Column(Integer, ForeignKey("categories.id", ondelete="SET NULL"), nullable=True)
+    name = Column(String(160), nullable=False)
+    description = Column(Text, default="")
+    price = Column(Float, nullable=False)
+    old_price = Column(Float, nullable=True)
+    stock_qty = Column(Integer, default=0)
+    image_emoji = Column(String(16), default="🎁")
+    badge = Column(String(60), nullable=True)
+    accent = Column(String(24), default="pink")
+    is_featured = Column(Boolean, default=False)
+    is_active = Column(Boolean, default=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    category = relationship("Category", back_populates="products")
+
+
+class Order(Base):
+    __tablename__ = "orders"
+
+    id = Column(Integer, primary_key=True, index=True)
+    order_number = Column(String(32), unique=True, nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    customer_name = Column(String(120), nullable=False)
+    customer_phone = Column(String(30), nullable=False)
+    fulfillment_type = Column(String(20), nullable=False, default="delivery")  # delivery | pickup
+    delivery_address = Column(String(255), nullable=True)
+    payment_method = Column(String(30), default="cod")
+    delivery_fee = Column(Float, default=0.0)
+    wrap_fee = Column(Float, default=0.0)
+    subtotal = Column(Float, default=0.0)
+    total_amount = Column(Float, default=0.0)
+    gift_message = Column(String(300), nullable=True)
+    status = Column(String(30), default="pending", index=True)
+    notes = Column(String(300), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    items = relationship("OrderItem", back_populates="order", cascade="all, delete-orphan")
+    history = relationship("OrderStatusHistory", back_populates="order", cascade="all, delete-orphan")
+
+
+class OrderItem(Base):
+    __tablename__ = "order_items"
+
+    id = Column(Integer, primary_key=True, index=True)
+    order_id = Column(Integer, ForeignKey("orders.id", ondelete="CASCADE"), nullable=False)
+    product_id = Column(Integer, ForeignKey("products.id", ondelete="SET NULL"), nullable=True)
+    product_name = Column(String(160), nullable=False)
+    unit_price = Column(Float, nullable=False)
+    quantity = Column(Integer, default=1)
+    gift_wrap = Column(String(80), nullable=True)
+    greeting_card = Column(String(300), nullable=True)
+    line_total = Column(Float, nullable=False)
+
+    order = relationship("Order", back_populates="items")
+
+
+class OrderStatusHistory(Base):
+    __tablename__ = "order_status_history"
+
+    id = Column(Integer, primary_key=True, index=True)
+    order_id = Column(Integer, ForeignKey("orders.id", ondelete="CASCADE"), nullable=False)
+    status = Column(String(40), nullable=False)
+    note = Column(String(255), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+    order = relationship("Order", back_populates="history")

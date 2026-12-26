@@ -1,0 +1,388 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#E91E63" />
+  <title>Hola Gifts – هولا للهدايا | المتجر الإلكتروني</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Header -->
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a href="#" class="brand" data-view="store">
+        <span class="brand-logo">🎁</span>
+        <div class="brand-text">
+          <strong>Hola Gifts</strong>
+          <span>هولا للهدايا · Your Happiness, Our Gift</span>
+        </div>
+      </a>
+
+      <nav class="nav-links" aria-label="التنقل الرئيسي">
+        <button class="nav-btn active" data-view="store">المتجر</button>
+        <button class="nav-btn" data-view="track">تتبع الطلب</button>
+        <button class="nav-btn" data-view="admin">لوحة التحكم</button>
+      </nav>
+
+      <div class="nav-actions">
+        <span id="apiBadge" class="api-badge" title="حالة الاتصال بالـ Backend">وضع العرض المحلي</span>
+        <select id="roleSelect" class="role-select" aria-label="تبديل الصلاحية">
+          <option value="customer">عميل (Customer)</option>
+          <option value="staff">موظف (Staff)</option>
+          <option value="admin">مدير (Admin)</option>
+        </select>
+        <button id="authBtn" class="btn btn-outline btn-sm">تسجيل الدخول</button>
+        <button id="cartToggleBtn" class="cart-btn" aria-label="سلة المشتريات">
+          <span>🛒</span>
+          <span class="cart-label">السلة</span>
+          <span id="cartCount" class="cart-count">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===================== STORE VIEW ===================== -->
+    <section id="view-store" class="view active">
+      <!-- Hero -->
+      <div class="hero">
+        <div class="container hero-grid">
+          <div class="hero-content">
+            <span class="eyebrow">✨ أهلاً بك في هولا للهدايا</span>
+            <h1>هديتك المثالية<br />تصل <span>بكل حب وأناقة</span></h1>
+            <p>
+              تصفح أجمل بوكسات الهدايا، الورود، العطور والشوكولاتة، مع إمكانية إضافة
+              <strong>رسالة تهنئة وتغليف خاص</strong>، واختر بين <strong>التوصيل لباب البيت</strong>
+              أو <strong>الاستلام من المتجر</strong>.
+            </p>
+            <div class="hero-cta">
+              <a href="#catalog" class="btn btn-primary">تصفح الهدايا الآن</a>
+              <button class="btn btn-outline" data-view="track">تتبع طلبك</button>
+            </div>
+            <div class="hero-stats">
+              <div><strong>+120</strong><span>منتج وهدايا</span></div>
+              <div><strong>توصيل & استلام</strong><span>حسب اختيارك</span></div>
+              <div><strong>تغليف خاص</strong><span>ورسالة إهداء</span></div>
+            </div>
+          </div>
+          <div class="hero-visual">
+            <div class="hero-card main-card">
+              <img src="images/royal-gift-box.svg" alt="بوكس السعادة الملكي" class="hero-img" />
+              <h3>بوكس السعادة الملكي</h3>
+              <p>تغليف فاخر + بطاقة إهداء مجانية</p>
+              <span class="price-pill">14,500 ج.س</span>
+            </div>
+            <div class="floating-badge b1">💐 باقات يومية</div>
+            <div class="floating-badge b2">🚚 توصيل سريع</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Categories & Search -->
+      <section id="catalog" class="container section">
+        <div class="section-head">
+          <div>
+            <h2>تصفح الأقسام والهدايا</h2>
+            <p>اختر الهدية المناسبة لمناسبتك وخصصها كما تحب</p>
+          </div>
+          <div class="search-wrap">
+            <input id="searchInput" type="search" placeholder="ابحث عن هدية، عطر، باقة ورد..." />
+          </div>
+        </div>
+
+        <div id="categoryChips" class="chips"></div>
+        <div id="productGrid" class="product-grid"></div>
+      </section>
+
+      <!-- How it works -->
+      <section class="container section steps-section">
+        <div class="section-head center">
+          <div>
+            <h2>كيف تطلب من Hola Gifts؟</h2>
+            <p>5 خطوات بسيطة لهدية تصل في وقتها</p>
+          </div>
+        </div>
+        <div class="steps-grid">
+          <div class="step-card"><span>1</span><h3>اختر الهدية</h3><p>تصفح الأقسام والأسعار والتفاصيل</p></div>
+          <div class="step-card"><span>2</span><h3>خصص طلبك</h3><p>أضف تغليفاً خاصاً ورسالة تهنئة</p></div>
+          <div class="step-card"><span>3</span><h3>اختر الاستلام</h3><p>توصيل للعنوان أو استلام من المحل</p></div>
+          <div class="step-card"><span>4</span><h3>أكد الطلب</h3><p>أدخل اسمك وهاتفك وطريقة الدفع</p></div>
+          <div class="step-card"><span>5</span><h3>تابع حالته</h3><p>من التجهيز حتى التسليم النهائي</p></div>
+        </div>
+      </section>
+    </section>
+
+    <!-- ===================== TRACK ORDER VIEW ===================== -->
+    <section id="view-track" class="view">
+      <div class="container section">
+        <div class="track-card">
+          <h2>تتبع حالة طلبك 📦</h2>
+          <p>أدخل رقم الطلب مثل <code>HL-10021</code> أو اختر أحد طلباتك الأخيرة بالأسفل</p>
+          <form id="trackForm" class="track-form">
+            <input id="trackInput" type="text" placeholder="أدخل رقم الطلب (مثال: HL-10021)" required />
+            <button type="submit" class="btn btn-primary">تتبع الآن</button>
+          </form>
+          <div id="trackResult" class="track-result"></div>
+        </div>
+
+        <div class="recent-orders-wrap">
+          <h3>أحدث الطلبات التجريبية</h3>
+          <div id="recentOrdersList" class="recent-orders-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== ADMIN / STAFF VIEW ===================== -->
+    <section id="view-admin" class="view">
+      <div class="container section">
+        <div class="admin-header">
+          <div>
+            <h2>لوحة تحكم Hola Gifts</h2>
+            <p id="adminRoleHint">وضع العرض: يمكنك تبديل الصلاحية من الشريط العلوي (Admin / Staff / Customer)</p>
+          </div>
+          <button id="openAddProductBtn" class="btn btn-primary">+ إضافة منتج جديد</button>
+        </div>
+
+        <div id="adminAccessBanner" class="access-banner hidden">
+          أنت حالياً تتصفح بصلاحية <strong>عميل (Customer)</strong>. للتحكم في الطلبات والمنتجات، اختر <strong>Staff</strong> أو <strong>Admin</strong> من القائمة العلوية.
+        </div>
+
+        <!-- KPIs -->
+        <div class="kpi-grid" id="kpiGrid"></div>
+
+        <!-- Admin Tabs -->
+        <div class="admin-tabs">
+          <button class="tab-btn active" data-tab="orders">إدارة الطلبات</button>
+          <button class="tab-btn" data-tab="products">المنتجات والمخزون</button>
+        </div>
+
+        <div id="tab-orders" class="tab-panel active">
+          <div class="table-card">
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>رقم الطلب</th>
+                    <th>العميل</th>
+                    <th>الطريقة</th>
+                    <th>الإجمالي</th>
+                    <th>الحالة</th>
+                    <th>تحديث الحالة</th>
+                  </tr>
+                </thead>
+                <tbody id="adminOrdersBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-products" class="tab-panel">
+          <div class="table-card">
+            <div class="table-scroll">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>المنتج</th>
+                    <th>القسم</th>
+                    <th>السعر</th>
+                    <th>المخزون</th>
+                    <th>الحالة</th>
+                    <th>إجراءات</th>
+                  </tr>
+                </thead>
+                <tbody id="adminProductsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Cart Drawer -->
+  <div id="cartOverlay" class="overlay hidden"></div>
+  <aside id="cartDrawer" class="drawer" aria-label="سلة المشتريات">
+    <div class="drawer-head">
+      <h3>🛒 سلة المشتريات</h3>
+      <button id="closeCartBtn" class="icon-btn" aria-label="إغلاق">✕</button>
+    </div>
+    <div id="cartItems" class="drawer-body"></div>
+    <div class="drawer-foot">
+      <div class="summary-line"><span>المجموع الفرعي</span><strong id="cartSubtotal">0 ج.س</strong></div>
+      <div class="summary-line"><span>رسوم التغليف</span><strong id="cartWrapFee">0 ج.س</strong></div>
+      <button id="goCheckoutBtn" class="btn btn-primary btn-block" disabled>إتمام الطلب</button>
+    </div>
+  </aside>
+
+  <!-- Product Details & Gift Customization Modal -->
+  <div id="productModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button class="icon-btn modal-close" data-close="productModal">✕</button>
+      <div id="productModalContent"></div>
+    </div>
+  </div>
+
+  <!-- Checkout Modal -->
+  <div id="checkoutModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <button class="icon-btn modal-close" data-close="checkoutModal">✕</button>
+      <h2>إتمام الطلب 🎁</h2>
+      <form id="checkoutForm" class="form-grid">
+        <div class="field">
+          <label for="custName">الاسم الكامل *</label>
+          <input id="custName" type="text" required placeholder="مثال: أحمد محمد" />
+        </div>
+        <div class="field">
+          <label for="custPhone">رقم الهاتف / واتساب *</label>
+          <input id="custPhone" type="tel" required placeholder="مثال: 0912345678" />
+        </div>
+        <div class="field full">
+          <label>طريقة الاستلام *</label>
+          <div class="toggle-group">
+            <label class="toggle-option">
+              <input type="radio" name="fulfillment" value="delivery" checked />
+              <span>🚚 توصيل إلى العنوان (+1,500 ج.س)</span>
+            </label>
+            <label class="toggle-option">
+              <input type="radio" name="fulfillment" value="pickup" />
+              <span>🏬 استلام من المتجر (مجاناً)</span>
+            </label>
+          </div>
+        </div>
+        <div class="field full" id="addressFieldWrap">
+          <label for="custAddress">عنوان التوصيل *</label>
+          <input id="custAddress" type="text" placeholder="المدينة، الحي، أقرب معلم" />
+        </div>
+        <div class="field">
+          <label for="payMethod">طريقة الدفع</label>
+          <select id="payMethod">
+            <option value="cod">الدفع عند الاستلام</option>
+            <option value="bank_transfer">تحويل بنكي (بنكك / فوري)</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="orderNotes">ملاحظات إضافية</label>
+          <input id="orderNotes" type="text" placeholder="مثال: وقت التوصيل المفضل" />
+        </div>
+        <div class="field full checkout-summary" id="checkoutSummary"></div>
+        <div class="field full">
+          <button type="submit" class="btn btn-primary btn-block">تأكيد الطلب الآن</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add/Edit Product Modal -->
+  <div id="productFormModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button class="icon-btn modal-close" data-close="productFormModal">✕</button>
+      <h2 id="productFormTitle">إضافة منتج جديد</h2>
+      <form id="productForm" class="form-grid">
+        <input id="prodId" type="hidden" />
+        <div class="field full">
+          <label for="prodName">اسم المنتج *</label>
+          <input id="prodName" type="text" required />
+        </div>
+        <div class="field">
+          <label for="prodCategory">القسم</label>
+          <select id="prodCategory"></select>
+        </div>
+        <div class="field">
+          <label for="prodEmoji">أيقونة / رمز تعبيري</label>
+          <input id="prodEmoji" type="text" value="🎁" />
+        </div>
+        <div class="field">
+          <label for="prodPrice">السعر (ج.س) *</label>
+          <input id="prodPrice" type="number" min="1" required />
+        </div>
+        <div class="field">
+          <label for="prodStock">الكمية المتوفرة *</label>
+          <input id="prodStock" type="number" min="0" required value="10" />
+        </div>
+        <div class="field full">
+          <label for="prodDesc">الوصف</label>
+          <textarea id="prodDesc" rows="3"></textarea>
+        </div>
+        <div class="field full">
+          <button type="submit" class="btn btn-primary btn-block">حفظ المنتج</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Auth Modal -->
+  <div id="authModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button class="icon-btn modal-close" data-close="authModal">✕</button>
+      <h2 id="authModalTitle">تسجيل الدخول 🔐</h2>
+      <div class="admin-tabs" style="margin-top:12px;">
+        <button type="button" class="tab-btn active" id="authTabLogin">دخول</button>
+        <button type="button" class="tab-btn" id="authTabRegister">حساب جديد</button>
+      </div>
+      <form id="loginForm" class="form-grid" style="margin-top:10px;">
+        <div class="field full">
+          <label for="loginEmail">البريد الإلكتروني</label>
+          <input id="loginEmail" type="email" required placeholder="admin@holagifts.com" />
+        </div>
+        <div class="field full">
+          <label for="loginPassword">كلمة المرور</label>
+          <input id="loginPassword" type="password" required placeholder="••••••" />
+        </div>
+        <div class="field full demo-hint">
+          <strong>حسابات تجريبية:</strong>
+          <div>مدير: <code>admin@holagifts.com</code> / <code>admin123</code></div>
+          <div>موظف: <code>staff@holagifts.com</code> / <code>staff123</code></div>
+        </div>
+        <div class="field full">
+          <button type="submit" class="btn btn-primary btn-block">دخول</button>
+        </div>
+      </form>
+      <form id="registerForm" class="form-grid hidden" style="margin-top:10px;">
+        <div class="field full">
+          <label for="regName">الاسم الكامل</label>
+          <input id="regName" type="text" required placeholder="أحمد محمد" />
+        </div>
+        <div class="field full">
+          <label for="regEmail">البريد الإلكتروني</label>
+          <input id="regEmail" type="email" required placeholder="you@example.com" />
+        </div>
+        <div class="field">
+          <label for="regPhone">رقم الهاتف</label>
+          <input id="regPhone" type="tel" placeholder="0912345678" />
+        </div>
+        <div class="field">
+          <label for="regPassword">كلمة المرور</label>
+          <input id="regPassword" type="password" required minlength="6" placeholder="6 أحرف على الأقل" />
+        </div>
+        <div class="field full">
+          <button type="submit" class="btn btn-primary btn-block">إنشاء حساب</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast hidden"></div>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>Hola Gifts – هولا للهدايا</strong>
+        <p>Your Happiness, Our Gift · متجر إلكتروني جاهز للتوسع كتطبيق هاتف</p>
+      </div>
+      <div class="footer-links">
+        <span>🚚 توصيل سريع</span>
+        <span>🏬 استلام من المحل</span>
+        <span>🎀 تغليف ورسائل إهداء</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>
