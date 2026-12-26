@@ -671,6 +671,29 @@ function renderAdmin() {
     <div class="kpi-card pink"><span>إجمالي المبيعات</span><strong>${fmt(revenue)}</strong></div>
   `;
 
+  // Orders distribution chart
+  const chartEl = document.getElementById("ordersChart");
+  if (chartEl) {
+    const total = Math.max(1, state.orders.length);
+    const groups = [
+      { label: "طلبات جديدة", count: pendingOrders },
+      { label: "قيد التجهيز / التوصيل", count: preparingOrders },
+      { label: "مكتملة", count: completedOrders },
+      { label: "ملغاة", count: state.orders.filter((o) => o.status === "cancelled").length },
+    ];
+    chartEl.innerHTML = groups
+      .map(
+        (g) => `
+        <div class="bar-row">
+          <span>${g.label}</span>
+          <div class="bar-track"><div class="bar-fill" style="width:${Math.round((g.count / total) * 100)}%"></div></div>
+          <strong>${g.count}</strong>
+        </div>
+      `
+      )
+      .join("");
+  }
+
   // Orders Table
   document.getElementById("adminOrdersBody").innerHTML = state.orders
     .map(

@@ -71,3 +71,14 @@ uvicorn main:app --reload
    ```env
    DATABASE_URL=mysql+pymysql://root:YOUR_PASSWORD@127.0.0.1:3306/hola_gifts
    ```
+
+### 4. تشغيل الاختبارات الآلية (Backend)
+```powershell
+cd E:\Holla\backend
+.venv\Scripts\python.exe test_api.py
+```
+
+### 5. النشر السريع عبر Docker
+```powershell
+docker compose up --build
+```
