@@ -588,31 +588,27 @@ function closeCart() {
 
 /* Checkout */
 function populateDeliveryZoneSelect() {
-  const sel = document.getElementById("deliveryZoneSelect");
   const badgesEl = document.getElementById("zonesStatusPreview");
-  if (!sel) return;
-  const current = sel.value;
+  if (!badgesEl) return;
   const activeZones = state.deliveryZones.filter((z) => z.is_active !== false);
   const soonZones = state.deliveryZones.filter((z) => z.is_active === false);
-  const options = [
-    ...activeZones.map((z) => `<option value="${z.id}">✅ ${z.name} (+${fmt(z.fee)})</option>`),
-    ...soonZones.map((z) => `<option value="${z.id}" disabled>⏳ ${z.name} — قريباً (التوصيل غير متاح حالياً)</option>`),
-  ].join("");
-  sel.innerHTML = options + `<option value="custom">📍 منطقة أخرى (سأكتب مكاني بالأسفل — يُؤكد السعر مع المتجر)</option>`;
-  if (current) sel.value = current;
-
-  if (badgesEl) {
-    const activeHtml = activeZones.map((z) => `<span class="zone-pill active">✅ ${z.name}</span>`).join("");
-    const soonHtml = soonZones.map((z) => `<span class="zone-pill soon">⏳ قريباً: ${z.name}</span>`).join("");
-    badgesEl.innerHTML = activeHtml + soonHtml;
-  }
+  const activeHtml = activeZones
+    .map((z) => `<span class="zone-pill active">✅ ${z.name} (${fmt(z.fee)})</span>`)
+    .join("");
+  const soonHtml = soonZones
+    .map((z) => `<span class="zone-pill soon">⏳ قريباً: ${z.name}</span>`)
+    .join("");
+  badgesEl.innerHTML = activeHtml + soonHtml;
 }
 
 function getSelectedZone() {
-  const sel = document.getElementById("deliveryZoneSelect");
-  if (!sel || sel.value === "custom") return null;
-  const id = Number(sel.value);
-  return state.deliveryZones.find((z) => Number(z.id) === id) || null;
+  const addr = (document.getElementById("custAddress")?.value || "").trim().toLowerCase();
+  if (!addr) return null;
+  return (
+    state.deliveryZones.find(
+      (z) => z.is_active !== false && addr.includes((z.name || "").trim().toLowerCase())
+    ) || null
+  );
 }
 
 function updateCheckoutSummary() {
@@ -622,9 +618,8 @@ function updateCheckoutSummary() {
   document.getElementById("custAddress").required = fulfillment === "delivery";
 
   const { subtotal, wrapFee } = getCartTotals();
-  const isCustomZone = document.getElementById("deliveryZoneSelect")?.value === "custom";
   const zone = fulfillment === "delivery" ? getSelectedZone() : null;
-  const deliveryFee = fulfillment === "delivery" ? (isCustomZone ? 0 : zone ? Number(zone.fee) : 0) : 0;
+  const deliveryFee = fulfillment === "delivery" ? (zone ? Number(zone.fee) : 0) : 0;
   const total = subtotal + wrapFee + deliveryFee;
 
   document.getElementById("checkoutSummary").innerHTML = `
@@ -633,10 +628,10 @@ function updateCheckoutSummary() {
     <div class="summary-line"><span>${
       fulfillment === "pickup"
         ? "استلام من المتجر"
-        : isCustomZone
-          ? "الترحيل (حسب موقعك — يُؤكد عند التواصل)"
-          : `الترحيل (${zone ? zone.name : "-"})`
-    }</span><strong>${isCustomZone && fulfillment === "delivery" ? "يُحدد لاحقاً" : fmt(deliveryFee)}</strong></div>
+        : zone
+          ? `الترحيل (${zone.name})`
+          : "الترحيل (يُحدد حسب مكانك عند التواصل)"
+    }</span><strong>${fulfillment === "delivery" && !zone ? "يُحدد لاحقاً" : fmt(deliveryFee)}</strong></div>
     <hr style="border:0;border-top:1px solid #cbd5e1;margin:8px 0;" />
     <div class="summary-line" style="font-size:16px;color:var(--pink);"><span>الإجمالي النهائي</span><strong>${fmt(total)}</strong></div>
   `;
@@ -1327,7 +1322,7 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("checkoutModal").classList.remove("hidden");
   });
 
-  document.getElementById("deliveryZoneSelect").addEventListener("change", updateCheckoutSummary);
+  document.getElementById("custAddress").addEventListener("input", updateCheckoutSummary);
 
   document.querySelectorAll('input[name="fulfillment"]').forEach((r) => {
     r.addEventListener("change", updateCheckoutSummary);
