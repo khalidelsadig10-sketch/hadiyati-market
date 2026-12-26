@@ -914,6 +914,38 @@ function renderAdmin() {
       .join("");
   }
 
+  // Prominent Notification Panel (Admin & Staff)
+  const pendingList = state.orders.filter((o) => o.status === "pending");
+  const panel = document.getElementById("adminNotifBar");
+  const panelTitle = document.getElementById("notifPanelTitle");
+  const panelList = document.getElementById("notifPanelList");
+  if (panel && panelTitle && panelList) {
+    panel.classList.toggle("has-new", pendingList.length > 0 || unreadNewOrders > 0);
+    panelTitle.textContent =
+      pendingList.length > 0
+        ? `🔔 يوجد ${pendingList.length} طلب جديد بانتظار المراجعة!`
+        : "🔔 إشعارات الطلبات الجديدة (لا توجد طلبات معلّقة حالياً)";
+    panelList.innerHTML = pendingList.length
+      ? pendingList
+          .slice(0, 5)
+          .map(
+            (o) => `
+            <div class="notif-item">
+              <div>
+                <strong>طلب ${o.order_number}</strong> — ${o.customer_name} (${o.customer_phone}) ·
+                ${o.fulfillment_type === "delivery" ? "🚚 توصيل" : "🏬 استلام"} ·
+                <span style="color:var(--pink);font-weight:800;">${fmt(o.total_amount)}</span>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-sm btn-primary" onclick="updateOrderStatus(${o.id}, 'confirmed')" ${!canEdit ? "disabled" : ""}>✓ تأكيد الطلب</button>
+                <a class="btn btn-sm btn-whatsapp" href="${buildCustomerWhatsAppUrl(o)}" target="_blank" rel="noopener">واتساب</a>
+              </div>
+            </div>`
+          )
+          .join("")
+      : `<div style="font-size:13px;color:var(--muted);">عندما يرسل أي عميل طلباً جديداً، سيظهر هنا فوراً مع صوت تنبيه وزر تأكيد سريع وزر واتساب.</div>`;
+  }
+
   // Orders Table
   document.getElementById("adminOrdersBody").innerHTML = state.orders
     .map(
@@ -1282,6 +1314,17 @@ document.addEventListener("DOMContentLoaded", () => {
   updateAuthUI();
   renderAll();
   tryConnectBackend();
+
+  document.getElementById("refreshOrdersBtn")?.addEventListener("click", async () => {
+    await pollNewOrders();
+    toast("تم تحديث قائمة الطلبات");
+  });
+
+  document.getElementById("markNotifReadBtn")?.addEventListener("click", () => {
+    unreadNewOrders = 0;
+    updateAdminNotifBadge();
+    toast("تم تعليم الإشعارات كمقروءة");
+  });
 
   document.getElementById("authBtn").addEventListener("click", () => {
     if (authState.user) {

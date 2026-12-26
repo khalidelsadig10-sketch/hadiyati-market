@@ -152,6 +152,21 @@
           أنت حالياً تتصفح بصلاحية <strong>عميل (Customer)</strong>. للتحكم في الطلبات والمنتجات، اختر <strong>Staff</strong> أو <strong>Admin</strong> من القائمة العلوية.
         </div>
 
+        <!-- Prominent New Order Notifications Panel (Admin & Staff) -->
+        <div id="adminNotifBar" class="notif-panel">
+          <div class="notif-panel-head">
+            <div>
+              <strong id="notifPanelTitle">🔔 إشعارات الطلبات الجديدة</strong>
+              <span id="notifPanelSub">تظهر هنا تلقائياً للمدير والموظف كل 10 ثوانٍ</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" id="refreshOrdersBtn" class="btn btn-sm btn-outline">🔄 تحديث الآن</button>
+              <button type="button" id="markNotifReadBtn" class="btn btn-sm btn-primary">✓ تم الاطلاع</button>
+            </div>
+          </div>
+          <div id="notifPanelList" class="notif-list"></div>
+        </div>
+
         <!-- KPIs -->
         <div class="kpi-grid" id="kpiGrid"></div>
 
