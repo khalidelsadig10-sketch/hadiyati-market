@@ -33,9 +33,15 @@ E:\Holla
 ├── frontend/
 │   ├── index.html          # واجهة المتجر + لوحة التحكم
 │   ├── styles.css          # الهوية البصرية (Pink / Blue / White / Dark)
-│   ├── app.js              # منطق السلة، التخصيص، التتبع، ولوحة التحكم
+│   ├── app.js              # منطق السلة، التخصيص، التتبع، Auth، ولوحة التحكم
+│   ├── images/             # صور المنتجات المخصصة (SVG)
 │   ├── manifest.json       # إعدادات PWA
 │   └── sw.js               # Service Worker للـ PWA
+├── mobile/
+│   ├── pubspec.yaml        # اعتماديات تطبيق Flutter
+│   ├── lib/main.dart       # الشاشة الرئيسية لتطبيق الهاتف
+│   ├── lib/api_service.dart# الاتصال بـ FastAPI Backend
+│   └── lib/models.dart     # نماذج البيانات
 └── README.md
 ```
 
