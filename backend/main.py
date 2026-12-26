@@ -61,6 +61,32 @@ def seed_database():
             )
             db.commit()
 
+        if db.query(models.DeliveryZone).count() == 0:
+            db.add_all(
+                [
+                    models.DeliveryZone(name="الخرطوم - وسط", fee=1500),
+                    models.DeliveryZone(name="الرياض / المنشية", fee=2000),
+                    models.DeliveryZone(name="الصحافة / المعمورة", fee=2500),
+                    models.DeliveryZone(name="بحري", fee=3000),
+                    models.DeliveryZone(name="أم درمان", fee=3500),
+                ]
+            )
+            db.commit()
+
+        if db.query(models.GiftWrapOption).count() == 0:
+            db.add_all(
+                [
+                    models.GiftWrapOption(name="بدون تغليف", fee=0),
+                    models.GiftWrapOption(name="تغليف سلوفان شفاف وشريطة", fee=500),
+                    models.GiftWrapOption(name="تغليف وردي فاخر", fee=1000),
+                    models.GiftWrapOption(name="تغليف أزرق ملكي", fee=1000),
+                    models.GiftWrapOption(name="تغليف كرافت كلاسيكي", fee=1200),
+                    models.GiftWrapOption(name="تغليف ذهبي فاخر", fee=1500),
+                    models.GiftWrapOption(name="بوكس مخملي مع شريطة ساتان", fee=2500),
+                ]
+            )
+            db.commit()
+
         if db.query(models.Category).count() == 0:
             categories = [
                 models.Category(name_ar="بوكسات الهدايا", name_en="Gift Boxes", slug="gift-boxes", icon="🎁", sort_order=1),
@@ -183,6 +209,78 @@ def my_orders(user: models.User = Depends(auth.get_current_user), db: Session = 
 @app.get("/api/categories", response_model=List[schemas.CategoryOut])
 def list_categories(db: Session = Depends(get_db)):
     return db.query(models.Category).order_by(models.Category.sort_order.asc()).all()
+
+
+# ==================== DELIVERY ZONES ====================
+@app.get("/api/delivery-zones", response_model=List[schemas.DeliveryZoneOut])
+def list_delivery_zones(db: Session = Depends(get_db)):
+    return db.query(models.DeliveryZone).filter(models.DeliveryZone.is_active == True).order_by(models.DeliveryZone.fee.asc()).all()
+
+
+@app.post("/api/delivery-zones", response_model=schemas.DeliveryZoneOut, status_code=201)
+def create_delivery_zone(
+    payload: schemas.DeliveryZoneCreate,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("admin")),
+):
+    name = payload.name.strip()
+    if db.query(models.DeliveryZone).filter(models.DeliveryZone.name == name).first():
+        raise HTTPException(status_code=400, detail="هذه المنطقة موجودة مسبقاً")
+    zone = models.DeliveryZone(name=name, fee=payload.fee, is_active=True)
+    db.add(zone)
+    db.commit()
+    db.refresh(zone)
+    return zone
+
+
+@app.delete("/api/delivery-zones/{zone_id}")
+def delete_delivery_zone(
+    zone_id: int,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("admin")),
+):
+    zone = db.query(models.DeliveryZone).filter(models.DeliveryZone.id == zone_id).first()
+    if not zone:
+        raise HTTPException(status_code=404, detail="المنطقة غير موجودة")
+    db.delete(zone)
+    db.commit()
+    return {"deleted": True, "id": zone_id}
+
+
+# ==================== GIFT WRAP OPTIONS ====================
+@app.get("/api/gift-wraps", response_model=List[schemas.GiftWrapOut])
+def list_gift_wraps(db: Session = Depends(get_db)):
+    return db.query(models.GiftWrapOption).filter(models.GiftWrapOption.is_active == True).order_by(models.GiftWrapOption.fee.asc()).all()
+
+
+@app.post("/api/gift-wraps", response_model=schemas.GiftWrapOut, status_code=201)
+def create_gift_wrap(
+    payload: schemas.GiftWrapCreate,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("admin")),
+):
+    name = payload.name.strip()
+    if db.query(models.GiftWrapOption).filter(models.GiftWrapOption.name == name).first():
+        raise HTTPException(status_code=400, detail="هذا النوع من التغليف موجود مسبقاً")
+    wrap = models.GiftWrapOption(name=name, fee=payload.fee, is_active=True)
+    db.add(wrap)
+    db.commit()
+    db.refresh(wrap)
+    return wrap
+
+
+@app.delete("/api/gift-wraps/{wrap_id}")
+def delete_gift_wrap(
+    wrap_id: int,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("admin")),
+):
+    wrap = db.query(models.GiftWrapOption).filter(models.GiftWrapOption.id == wrap_id).first()
+    if not wrap:
+        raise HTTPException(status_code=404, detail="نوع التغليف غير موجود")
+    db.delete(wrap)
+    db.commit()
+    return {"deleted": True, "id": wrap_id}
 
 
 @app.get("/api/products", response_model=List[schemas.ProductOut])
@@ -313,7 +411,9 @@ def create_order(
         line_total = float(product.price) * item.quantity
         subtotal += line_total
         if item.gift_wrap and item.gift_wrap != "بدون تغليف":
-            wrap_fee += GIFT_WRAP_FEE * item.quantity
+            wrap_row = db.query(models.GiftWrapOption).filter(models.GiftWrapOption.name == item.gift_wrap).first()
+            unit_wrap_fee = float(wrap_row.fee) if wrap_row else GIFT_WRAP_FEE
+            wrap_fee += unit_wrap_fee * item.quantity
 
         product.stock_qty -= item.quantity
         order_items.append(
@@ -328,7 +428,18 @@ def create_order(
             )
         )
 
-    delivery_fee = DELIVERY_FEE if payload.fulfillment_type == "delivery" else 0.0
+    delivery_fee = 0.0
+    delivery_address_text = payload.delivery_address.strip() if payload.delivery_address else None
+    if payload.fulfillment_type == "delivery":
+        if payload.delivery_zone_id:
+            zone = db.query(models.DeliveryZone).filter(models.DeliveryZone.id == payload.delivery_zone_id).first()
+            if zone:
+                delivery_fee = float(zone.fee)
+                delivery_address_text = f"{zone.name} - {delivery_address_text}" if delivery_address_text else zone.name
+            else:
+                delivery_fee = DELIVERY_FEE
+        else:
+            delivery_fee = DELIVERY_FEE
     total = subtotal + wrap_fee + delivery_fee
     order_number = f"HL-{random.randint(10000, 99999)}"
 
@@ -338,7 +449,7 @@ def create_order(
         customer_name=payload.customer_name.strip(),
         customer_phone=payload.customer_phone.strip(),
         fulfillment_type=payload.fulfillment_type,
-        delivery_address=payload.delivery_address.strip() if payload.delivery_address else None,
+        delivery_address=delivery_address_text,
         payment_method=payload.payment_method,
         delivery_fee=delivery_fee,
         wrap_fee=wrap_fee,

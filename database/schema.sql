@@ -57,6 +57,10 @@ CREATE TABLE IF NOT EXISTS products (
   old_price DECIMAL(10, 2) NULL,
   stock_qty INT NOT NULL DEFAULT 0,
   image_url VARCHAR(500) NULL,
+  gallery_json TEXT NULL,
+  image_emoji VARCHAR(16) NULL DEFAULT '🎁',
+  badge VARCHAR(60) NULL,
+  accent VARCHAR(24) NULL DEFAULT 'pink',
   allow_gift_wrap BOOLEAN NOT NULL DEFAULT TRUE,
   allow_card_message BOOLEAN NOT NULL DEFAULT TRUE,
   is_featured BOOLEAN NOT NULL DEFAULT FALSE,
@@ -86,6 +90,7 @@ CREATE TABLE IF NOT EXISTS orders (
   fulfillment_type ENUM('delivery', 'pickup') NOT NULL DEFAULT 'delivery',
   address_id BIGINT UNSIGNED NULL,
   delivery_address VARCHAR(255) NULL,
+  payment_method VARCHAR(30) NULL DEFAULT 'cod',
   delivery_fee DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
   wrap_fee DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
   subtotal DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
@@ -178,6 +183,21 @@ CREATE TABLE IF NOT EXISTS store_settings (
   setting_key VARCHAR(80) PRIMARY KEY,
   setting_value TEXT NOT NULL,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 12. Delivery Zones & Gift Wrap Options
+CREATE TABLE IF NOT EXISTS delivery_zones (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL UNIQUE,
+  fee DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+CREATE TABLE IF NOT EXISTS gift_wrap_options (
+  id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(120) NOT NULL UNIQUE,
+  fee DECIMAL(10, 2) NOT NULL DEFAULT 0.00,
+  is_active BOOLEAN NOT NULL DEFAULT TRUE
 );
 
 -- ============================================

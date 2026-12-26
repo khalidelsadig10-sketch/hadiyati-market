@@ -5,6 +5,24 @@ const WRAP_FEE = 1000;
 const STORAGE_KEY = "hola_gifts_state_v1";
 const AUTH_KEY = "hola_gifts_auth_v1";
 
+const DEFAULT_DELIVERY_ZONES = [
+  { id: 1, name: "الخرطوم - وسط", fee: 1500 },
+  { id: 2, name: "الرياض / المنشية", fee: 2000 },
+  { id: 3, name: "الصحافة / المعمورة", fee: 2500 },
+  { id: 4, name: "بحري", fee: 3000 },
+  { id: 5, name: "أم درمان", fee: 3500 },
+];
+
+const DEFAULT_GIFT_WRAPS = [
+  { id: 1, name: "بدون تغليف", fee: 0 },
+  { id: 2, name: "تغليف سلوفان شفاف وشريطة", fee: 500 },
+  { id: 3, name: "تغليف وردي فاخر", fee: 1000 },
+  { id: 4, name: "تغليف أزرق ملكي", fee: 1000 },
+  { id: 5, name: "تغليف كرافت كلاسيكي", fee: 1200 },
+  { id: 6, name: "تغليف ذهبي فاخر", fee: 1500 },
+  { id: 7, name: "بوكس مخملي مع شريطة ساتان", fee: 2500 },
+];
+
 const DEFAULT_CATEGORIES = [
   { id: 1, name_ar: "بوكسات الهدايا", slug: "gift-boxes", icon: "🎁" },
   { id: 2, name_ar: "الورود والباقات", slug: "flowers", icon: "🌹" },
@@ -146,8 +164,26 @@ let apiOnline = false;
 let selectedCategory = "all";
 let searchQuery = "";
 let currentRole = authState.user ? authState.user.role : "customer";
-let pendingImageDataUrl = null;
-let pendingImageFilename = "";
+let pendingGallery = []; // array of { url, dataUrl, filename }
+
+function parseGallery(p) {
+  let list = [];
+  try {
+    if (p.gallery_json) {
+      const parsed = JSON.parse(p.gallery_json);
+      if (Array.isArray(parsed)) list = parsed.filter(Boolean);
+    }
+  } catch {}
+  const cover = p.image_url || PRODUCT_IMAGES[p.name];
+  if (cover && !list.includes(cover)) list.unshift(cover);
+  return list;
+}
+
+function getWrapFeeByName(name) {
+  if (!name || name === "بدون تغليف") return 0;
+  const found = state.giftWraps.find((w) => w.name === name);
+  return found ? Number(found.fee) : WRAP_FEE;
+}
 
 function resolveImageUrl(url) {
   if (!url) return "";
@@ -211,6 +247,8 @@ function loadState() {
         categories: parsed.categories || DEFAULT_CATEGORIES,
         products: parsed.products || DEFAULT_PRODUCTS,
         orders: parsed.orders || DEFAULT_ORDERS,
+        deliveryZones: parsed.deliveryZones || DEFAULT_DELIVERY_ZONES,
+        giftWraps: parsed.giftWraps || DEFAULT_GIFT_WRAPS,
         cart: parsed.cart || [],
       };
     }
@@ -219,6 +257,8 @@ function loadState() {
     categories: DEFAULT_CATEGORIES,
     products: DEFAULT_PRODUCTS,
     orders: DEFAULT_ORDERS,
+    deliveryZones: DEFAULT_DELIVERY_ZONES,
+    giftWraps: DEFAULT_GIFT_WRAPS,
     cart: [],
   };
 }
@@ -252,12 +292,16 @@ async function tryConnectBackend() {
     apiOnline = true;
     badge.textContent = "متصل بالـ Backend";
     badge.classList.add("online");
-    const [cats, prods] = await Promise.all([
+    const [cats, prods, zones, wraps] = await Promise.all([
       fetch(`${API_BASE}/api/categories`).then((r) => r.json()),
       fetch(`${API_BASE}/api/products`).then((r) => r.json()),
+      fetch(`${API_BASE}/api/delivery-zones`).then((r) => r.json()),
+      fetch(`${API_BASE}/api/gift-wraps`).then((r) => r.json()),
     ]);
     if (Array.isArray(cats) && cats.length) state.categories = cats;
     if (Array.isArray(prods) && prods.length) state.products = prods;
+    if (Array.isArray(zones) && zones.length) state.deliveryZones = zones;
+    if (Array.isArray(wraps) && wraps.length) state.giftWraps = wraps;
 
     if (authState.token && ["admin", "staff"].includes(currentRole)) {
       const ordsRes = await fetch(`${API_BASE}/api/orders`, { headers: authHeaders() });
@@ -359,27 +403,45 @@ function renderProducts() {
 window.openProductModal = function (productId) {
   const p = state.products.find((x) => Number(x.id) === Number(productId));
   if (!p) return;
+  const gallery = parseGallery(p);
   const content = document.getElementById("productModalContent");
+  const mainMedia = gallery.length
+    ? `<img id="modalMainImg" src="${resolveImageUrl(gallery[0])}" alt="${p.name}" />`
+    : `<span>${p.image_emoji || "🎁"}</span>`;
+  const thumbsHtml =
+    gallery.length > 1
+      ? `<div class="gallery-strip">${gallery
+          .map(
+            (url, i) => `
+          <div class="gallery-thumb ${i === 0 ? "active" : ""}" onclick="switchModalImage('${resolveImageUrl(url)}', this)">
+            <img src="${resolveImageUrl(url)}" alt="صورة ${i + 1}" />
+          </div>`
+          )
+          .join("")}</div>`
+      : "";
+  const wrapsHtml = state.giftWraps
+    .map((w) => `<option value="${w.name}">${w.name} (${w.fee > 0 ? `+${fmt(w.fee)}` : "مجاني"})</option>`)
+    .join("");
+
   content.innerHTML = `
-    <div class="product-media ${p.accent || "pink"}" style="border-radius:16px;margin-bottom:16px;height:210px;">
-      ${productMediaHtml(p)}
+    <div class="product-media ${p.accent || "pink"}" style="border-radius:16px;margin-bottom:8px;height:220px;">
+      ${mainMedia}
     </div>
-    <span class="product-cat">${categoryName(p.category_id)}</span>
-    <h2 style="margin:4px 0 8px;">${p.name}</h2>
-    <p style="color:var(--muted);margin-top:0;">${p.description || ""}</p>
-    <div class="price" style="margin-bottom:16px;">${fmt(p.price)}</div>
+    ${thumbsHtml}
+    <div style="margin-top:12px;">
+      <span class="product-cat">${categoryName(p.category_id)}</span>
+      <h2 style="margin:4px 0 8px;">${p.name}</h2>
+      <p style="color:var(--muted);margin-top:0;">${p.description || ""}</p>
+      <div class="price" style="margin-bottom:16px;">${fmt(p.price)}</div>
+    </div>
     <form id="customizeForm" class="form-grid" style="margin-top:0;">
       <div class="field">
         <label for="optQty">الكمية</label>
         <input id="optQty" type="number" min="1" max="${Math.max(1, p.stock_qty)}" value="1" />
       </div>
       <div class="field">
-        <label for="optWrap">خيار التغليف</label>
-        <select id="optWrap">
-          <option value="بدون تغليف">بدون تغليف (مجاني)</option>
-          <option value="تغليف وردي فاخر">تغليف وردي فاخر (+1,000 ج.س)</option>
-          <option value="تغليف أزرق ملكي">تغليف أزرق ملكي (+1,000 ج.س)</option>
-        </select>
+        <label for="optWrap">نوع التغليف</label>
+        <select id="optWrap">${wrapsHtml}</select>
       </div>
       <div class="field full">
         <label for="optCard">رسالة تهنئة على البطاقة (اختياري)</label>
@@ -397,6 +459,13 @@ window.openProductModal = function (productId) {
     document.getElementById("productModal").classList.add("hidden");
     openCart();
   });
+};
+
+window.switchModalImage = function (src, el) {
+  const main = document.getElementById("modalMainImg");
+  if (main) main.src = src;
+  document.querySelectorAll("#productModalContent .gallery-thumb").forEach((t) => t.classList.remove("active"));
+  if (el) el.classList.add("active");
 };
 
 window.quickAdd = function (productId) {
@@ -430,7 +499,7 @@ function addToCart(product, quantity, giftWrap, greetingCard) {
 function getCartTotals() {
   const subtotal = state.cart.reduce((sum, i) => sum + i.price * i.quantity, 0);
   const wrapFee = state.cart.reduce(
-    (sum, i) => sum + (i.gift_wrap && i.gift_wrap !== "بدون تغليف" ? WRAP_FEE * i.quantity : 0),
+    (sum, i) => sum + getWrapFeeByName(i.gift_wrap) * i.quantity,
     0
   );
   return { subtotal, wrapFee };
@@ -501,19 +570,37 @@ function closeCart() {
 }
 
 /* Checkout */
+function populateDeliveryZoneSelect() {
+  const sel = document.getElementById("deliveryZoneSelect");
+  if (!sel) return;
+  const current = sel.value;
+  sel.innerHTML = state.deliveryZones
+    .map((z) => `<option value="${z.id}">${z.name} (+${fmt(z.fee)})</option>`)
+    .join("");
+  if (current) sel.value = current;
+}
+
+function getSelectedZone() {
+  const sel = document.getElementById("deliveryZoneSelect");
+  const id = sel ? Number(sel.value) : null;
+  return state.deliveryZones.find((z) => Number(z.id) === id) || state.deliveryZones[0] || null;
+}
+
 function updateCheckoutSummary() {
   const fulfillment = document.querySelector('input[name="fulfillment"]:checked').value;
   document.getElementById("addressFieldWrap").classList.toggle("hidden", fulfillment === "pickup");
+  document.getElementById("zoneFieldWrap").classList.toggle("hidden", fulfillment === "pickup");
   document.getElementById("custAddress").required = fulfillment === "delivery";
 
   const { subtotal, wrapFee } = getCartTotals();
-  const deliveryFee = fulfillment === "delivery" ? DELIVERY_FEE : 0;
+  const zone = fulfillment === "delivery" ? getSelectedZone() : null;
+  const deliveryFee = fulfillment === "delivery" ? (zone ? Number(zone.fee) : DELIVERY_FEE) : 0;
   const total = subtotal + wrapFee + deliveryFee;
 
   document.getElementById("checkoutSummary").innerHTML = `
     <div class="summary-line"><span>قيمة المنتجات</span><strong>${fmt(subtotal)}</strong></div>
     <div class="summary-line"><span>رسوم التغليف</span><strong>${fmt(wrapFee)}</strong></div>
-    <div class="summary-line"><span>${fulfillment === "delivery" ? "رسوم التوصيل" : "استلام من المتجر"}</span><strong>${fmt(deliveryFee)}</strong></div>
+    <div class="summary-line"><span>${fulfillment === "delivery" ? `الترحيل (${zone ? zone.name : "-"})` : "استلام من المتجر"}</span><strong>${fmt(deliveryFee)}</strong></div>
     <hr style="border:0;border-top:1px solid #cbd5e1;margin:8px 0;" />
     <div class="summary-line" style="font-size:16px;color:var(--pink);"><span>الإجمالي النهائي</span><strong>${fmt(total)}</strong></div>
   `;
@@ -524,12 +611,14 @@ async function handleCheckoutSubmit(e) {
   if (!state.cart.length) return;
   const fulfillment = document.querySelector('input[name="fulfillment"]:checked').value;
   const { subtotal, wrapFee } = getCartTotals();
-  const deliveryFee = fulfillment === "delivery" ? DELIVERY_FEE : 0;
+  const zone = fulfillment === "delivery" ? getSelectedZone() : null;
+  const deliveryFee = fulfillment === "delivery" ? (zone ? Number(zone.fee) : DELIVERY_FEE) : 0;
 
   const payload = {
     customer_name: document.getElementById("custName").value.trim(),
     customer_phone: document.getElementById("custPhone").value.trim(),
     fulfillment_type: fulfillment,
+    delivery_zone_id: zone ? zone.id : null,
     delivery_address: fulfillment === "delivery" ? document.getElementById("custAddress").value.trim() : null,
     payment_method: document.getElementById("payMethod").value,
     notes: document.getElementById("orderNotes").value.trim(),
@@ -748,7 +837,67 @@ function renderAdmin() {
       }
     )
     .join("");
+  // Wraps & Zones Admin Lists
+  const wrapsList = document.getElementById("adminWrapsList");
+  if (wrapsList) {
+    wrapsList.innerHTML = state.giftWraps
+      .map(
+        (w) => `
+        <div class="setting-item">
+          <div><strong>🎀 ${w.name}</strong><span>${w.fee > 0 ? fmt(w.fee) : "مجاني"}</span></div>
+          ${w.name !== "بدون تغليف" ? `<button class="btn btn-sm btn-danger" onclick="deleteGiftWrap(${w.id})" ${!isAdmin ? "disabled" : ""}>حذف</button>` : ""}
+        </div>`
+      )
+      .join("");
+  }
+
+  const zonesList = document.getElementById("adminZonesList");
+  if (zonesList) {
+    zonesList.innerHTML = state.deliveryZones
+      .map(
+        (z) => `
+        <div class="setting-item">
+          <div><strong>📍 ${z.name}</strong><span>ترحيل: ${fmt(z.fee)}</span></div>
+          <button class="btn btn-sm btn-danger" onclick="deleteDeliveryZone(${z.id})" ${!isAdmin ? "disabled" : ""}>حذف</button>
+        </div>`
+      )
+      .join("");
+  }
+
+  populateDeliveryZoneSelect();
 }
+
+window.deleteGiftWrap = async function (id) {
+  if (apiOnline) {
+    try {
+      const res = await fetch(`${API_BASE}/api/gift-wraps/${id}`, { method: "DELETE", headers: authHeaders() });
+      if (res.status === 401 || res.status === 403) {
+        toast("هذا الإجراء للمدير (Admin) فقط");
+        return;
+      }
+    } catch {}
+  }
+  state.giftWraps = state.giftWraps.filter((w) => Number(w.id) !== Number(id));
+  saveState();
+  renderAdmin();
+  toast("تم حذف نوع التغليف");
+};
+
+window.deleteDeliveryZone = async function (id) {
+  if (apiOnline) {
+    try {
+      const res = await fetch(`${API_BASE}/api/delivery-zones/${id}`, { method: "DELETE", headers: authHeaders() });
+      if (res.status === 401 || res.status === 403) {
+        toast("هذا الإجراء للمدير (Admin) فقط");
+        return;
+      }
+    } catch {}
+  }
+  state.deliveryZones = state.deliveryZones.filter((z) => Number(z.id) !== Number(id));
+  saveState();
+  renderAdmin();
+  toast("تم حذف منطقة التوصيل");
+};
 
 window.updateOrderStatus = async function (orderId, status) {
   const order = state.orders.find((o) => Number(o.id) === Number(orderId));
@@ -779,24 +928,30 @@ function populateCategorySelect() {
     .join("");
 }
 
-function showImagePreview(src) {
-  const wrap = document.getElementById("prodImagePreviewWrap");
-  const img = document.getElementById("prodImagePreview");
-  if (src) {
-    img.src = resolveImageUrl(src);
-    wrap.classList.remove("hidden");
-  } else {
-    img.src = "";
-    wrap.classList.add("hidden");
-  }
+function renderPendingGallery() {
+  const strip = document.getElementById("prodGalleryStrip");
+  if (!strip) return;
+  strip.innerHTML = pendingGallery
+    .map(
+      (item, i) => `
+      <div class="gallery-thumb ${i === 0 ? "active" : ""}" title="${i === 0 ? "الصورة الرئيسية" : "صورة إضافية"}">
+        <img src="${resolveImageUrl(item.dataUrl || item.url)}" alt="صورة ${i + 1}" />
+        <button type="button" class="remove-thumb" onclick="removePendingImage(${i})">×</button>
+      </div>`
+    )
+    .join("");
 }
+
+window.removePendingImage = function (idx) {
+  pendingGallery.splice(idx, 1);
+  renderPendingGallery();
+};
 
 window.openEditProduct = function (id) {
   const p = state.products.find((x) => Number(x.id) === Number(id));
   if (!p) return;
   populateCategorySelect();
-  pendingImageDataUrl = null;
-  pendingImageFilename = "";
+  pendingGallery = parseGallery(p).map((url) => ({ url, dataUrl: null, filename: "" }));
   document.getElementById("productFormTitle").textContent = "تعديل المنتج";
   document.getElementById("prodId").value = p.id;
   document.getElementById("prodName").value = p.name;
@@ -806,8 +961,8 @@ window.openEditProduct = function (id) {
   document.getElementById("prodStock").value = p.stock_qty;
   document.getElementById("prodDesc").value = p.description || "";
   document.getElementById("prodImageFile").value = "";
-  document.getElementById("prodImageUrl").value = p.image_url || "";
-  showImagePreview(p.image_url || PRODUCT_IMAGES[p.name] || "");
+  document.getElementById("prodImageUrl").value = "";
+  renderPendingGallery();
   document.getElementById("productFormModal").classList.remove("hidden");
 };
 
@@ -834,31 +989,35 @@ window.deleteProduct = async function (id) {
 async function handleProductFormSubmit(e) {
   e.preventDefault();
   const id = document.getElementById("prodId").value;
-  let imageUrl = document.getElementById("prodImageUrl").value.trim() || null;
+  const finalUrls = [];
 
-  if (pendingImageDataUrl) {
-    if (apiOnline) {
-      try {
-        const upRes = await fetch(`${API_BASE}/api/products/upload-image`, {
-          method: "POST",
-          headers: authHeaders({ "Content-Type": "application/json" }),
-          body: JSON.stringify({ filename: pendingImageFilename, data_url: pendingImageDataUrl }),
-        });
-        if (upRes.status === 401 || upRes.status === 403) {
-          toast("رفع الصور متاح للمدير (Admin) فقط — يرجى تسجيل الدخول");
-          return;
+  for (const item of pendingGallery) {
+    if (item.url) {
+      finalUrls.push(item.url);
+    } else if (item.dataUrl) {
+      if (apiOnline) {
+        try {
+          const upRes = await fetch(`${API_BASE}/api/products/upload-image`, {
+            method: "POST",
+            headers: authHeaders({ "Content-Type": "application/json" }),
+            body: JSON.stringify({ filename: item.filename, data_url: item.dataUrl }),
+          });
+          if (upRes.status === 401 || upRes.status === 403) {
+            toast("رفع الصور متاح للمدير (Admin) فقط — يرجى تسجيل الدخول");
+            return;
+          }
+          if (upRes.ok) {
+            const upData = await upRes.json();
+            finalUrls.push(upData.image_url);
+          } else {
+            finalUrls.push(item.dataUrl);
+          }
+        } catch {
+          finalUrls.push(item.dataUrl);
         }
-        if (upRes.ok) {
-          const upData = await upRes.json();
-          imageUrl = upData.image_url;
-        } else {
-          imageUrl = pendingImageDataUrl;
-        }
-      } catch {
-        imageUrl = pendingImageDataUrl;
+      } else {
+        finalUrls.push(item.dataUrl);
       }
-    } else {
-      imageUrl = pendingImageDataUrl;
     }
   }
 
@@ -866,7 +1025,8 @@ async function handleProductFormSubmit(e) {
     name: document.getElementById("prodName").value.trim(),
     category_id: Number(document.getElementById("prodCategory").value),
     image_emoji: document.getElementById("prodEmoji").value.trim() || "🎁",
-    image_url: imageUrl,
+    image_url: finalUrls[0] || null,
+    gallery_json: JSON.stringify(finalUrls),
     price: Number(document.getElementById("prodPrice").value),
     stock_qty: Number(document.getElementById("prodStock").value),
     description: document.getElementById("prodDesc").value.trim(),
@@ -1058,9 +1218,12 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("goCheckoutBtn").addEventListener("click", () => {
     closeCart();
+    populateDeliveryZoneSelect();
     updateCheckoutSummary();
     document.getElementById("checkoutModal").classList.remove("hidden");
   });
+
+  document.getElementById("deliveryZoneSelect").addEventListener("change", updateCheckoutSummary);
 
   document.querySelectorAll('input[name="fulfillment"]').forEach((r) => {
     r.addEventListener("change", updateCheckoutSummary);
@@ -1090,42 +1253,90 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("openAddProductBtn").addEventListener("click", () => {
     populateCategorySelect();
-    pendingImageDataUrl = null;
-    pendingImageFilename = "";
+    pendingGallery = [];
     document.getElementById("productFormTitle").textContent = "إضافة منتج جديد";
     document.getElementById("productForm").reset();
     document.getElementById("prodId").value = "";
-    showImagePreview("");
+    renderPendingGallery();
     document.getElementById("productFormModal").classList.remove("hidden");
   });
 
   document.getElementById("prodImageFile").addEventListener("change", (e) => {
-    const file = e.target.files && e.target.files[0];
-    if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      toast("حجم الصورة كبير جداً (الحد الأقصى 5 ميجابايت)");
-      e.target.value = "";
-      return;
+    const files = Array.from(e.target.files || []);
+    files.forEach((file) => {
+      if (file.size > 5 * 1024 * 1024) {
+        toast(`تخطي ${file.name} (أكبر من 5 ميجابايت)`);
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        pendingGallery.push({ url: null, dataUrl: reader.result, filename: file.name });
+        renderPendingGallery();
+      };
+      reader.readAsDataURL(file);
+    });
+    e.target.value = "";
+  });
+
+  document.getElementById("addImageUrlBtn").addEventListener("click", () => {
+    const input = document.getElementById("prodImageUrl");
+    const url = input.value.trim();
+    if (!url) return;
+    pendingGallery.push({ url, dataUrl: null, filename: "" });
+    input.value = "";
+    renderPendingGallery();
+  });
+
+  document.getElementById("addWrapForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = document.getElementById("wrapNameInput").value.trim();
+    const fee = Number(document.getElementById("wrapFeeInput").value) || 0;
+    let created = null;
+    if (apiOnline) {
+      try {
+        const res = await fetch(`${API_BASE}/api/gift-wraps`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ name, fee }),
+        });
+        if (res.status === 401 || res.status === 403) {
+          toast("الإضافة متاحة للمدير (Admin) فقط");
+          return;
+        }
+        if (res.ok) created = await res.json();
+      } catch {}
     }
-    pendingImageFilename = file.name;
-    const reader = new FileReader();
-    reader.onload = () => {
-      pendingImageDataUrl = reader.result;
-      showImagePreview(pendingImageDataUrl);
-    };
-    reader.readAsDataURL(file);
+    state.giftWraps.push(created || { id: Date.now(), name, fee });
+    saveState();
+    e.target.reset();
+    renderAdmin();
+    toast(`تمت إضافة التغليف: ${name}`);
   });
 
-  document.getElementById("prodImageUrl").addEventListener("input", (e) => {
-    if (!pendingImageDataUrl) showImagePreview(e.target.value.trim());
-  });
-
-  document.getElementById("clearProdImageBtn").addEventListener("click", () => {
-    pendingImageDataUrl = null;
-    pendingImageFilename = "";
-    document.getElementById("prodImageFile").value = "";
-    document.getElementById("prodImageUrl").value = "";
-    showImagePreview("");
+  document.getElementById("addZoneForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = document.getElementById("zoneNameInput").value.trim();
+    const fee = Number(document.getElementById("zoneFeeInput").value) || 0;
+    let created = null;
+    if (apiOnline) {
+      try {
+        const res = await fetch(`${API_BASE}/api/delivery-zones`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ name, fee }),
+        });
+        if (res.status === 401 || res.status === 403) {
+          toast("الإضافة متاحة للمدير (Admin) فقط");
+          return;
+        }
+        if (res.ok) created = await res.json();
+      } catch {}
+    }
+    state.deliveryZones.push(created || { id: Date.now(), name, fee });
+    saveState();
+    e.target.reset();
+    renderAdmin();
+    toast(`تمت إضافة منطقة التوصيل: ${name}`);
   });
 
   document.getElementById("productForm").addEventListener("submit", handleProductFormSubmit);

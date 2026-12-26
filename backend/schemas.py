@@ -23,6 +23,7 @@ class ProductBase(BaseModel):
     old_price: Optional[float] = None
     stock_qty: int = Field(default=0, ge=0)
     image_url: Optional[str] = None
+    gallery_json: Optional[str] = "[]"
     image_emoji: str = "🎁"
     badge: Optional[str] = None
     accent: str = "pink"
@@ -42,6 +43,7 @@ class ProductUpdate(BaseModel):
     old_price: Optional[float] = None
     stock_qty: Optional[int] = Field(default=None, ge=0)
     image_url: Optional[str] = None
+    gallery_json: Optional[str] = None
     image_emoji: Optional[str] = None
     badge: Optional[str] = None
     accent: Optional[str] = None
@@ -92,6 +94,7 @@ class OrderCreate(BaseModel):
     customer_name: str = Field(..., min_length=2, max_length=120)
     customer_phone: str = Field(..., min_length=6, max_length=30)
     fulfillment_type: Literal["delivery", "pickup"] = "delivery"
+    delivery_zone_id: Optional[int] = None
     delivery_address: Optional[str] = None
     payment_method: str = "cod"
     gift_message: Optional[str] = None
@@ -179,3 +182,29 @@ class TokenOut(BaseModel):
 class ImageUploadPayload(BaseModel):
     filename: str
     data_url: str
+
+
+class DeliveryZoneCreate(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    fee: float = Field(..., ge=0)
+
+
+class DeliveryZoneOut(DeliveryZoneCreate):
+    id: int
+    is_active: bool = True
+
+    class Config:
+        from_attributes = True
+
+
+class GiftWrapCreate(BaseModel):
+    name: str = Field(..., min_length=2, max_length=120)
+    fee: float = Field(..., ge=0)
+
+
+class GiftWrapOut(GiftWrapCreate):
+    id: int
+    is_active: bool = True
+
+    class Config:
+        from_attributes = True

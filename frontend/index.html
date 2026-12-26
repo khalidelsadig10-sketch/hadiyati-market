@@ -166,8 +166,10 @@
 
         <!-- Admin Tabs -->
         <div class="admin-tabs">
-          <button class="tab-btn active" data-tab="orders">إدارة الطلبات</button>
-          <button class="tab-btn" data-tab="products">المنتجات والمخزون</button>
+          <button class="tab-btn active" data-tab="orders">📦 الطلبات</button>
+          <button class="tab-btn" data-tab="products">🎁 المنتجات والمخزون</button>
+          <button class="tab-btn" data-tab="wraps">🎀 أنواع التغليف</button>
+          <button class="tab-btn" data-tab="zones">🚚 مناطق التوصيل</button>
         </div>
 
         <div id="tab-orders" class="tab-panel active">
@@ -207,6 +209,30 @@
                 <tbody id="adminProductsBody"></tbody>
               </table>
             </div>
+          </div>
+        </div>
+
+        <div id="tab-wraps" class="tab-panel">
+          <div class="settings-card">
+            <h3>إضافة نوع تغليف جديد</h3>
+            <form id="addWrapForm" class="inline-form">
+              <input id="wrapNameInput" type="text" required placeholder="مثال: تغليف ذهبي مع وردة" />
+              <input id="wrapFeeInput" type="number" min="0" required placeholder="السعر (ج.س)" />
+              <button type="submit" class="btn btn-primary">+ إضافة</button>
+            </form>
+            <div id="adminWrapsList" class="settings-list"></div>
+          </div>
+        </div>
+
+        <div id="tab-zones" class="tab-panel">
+          <div class="settings-card">
+            <h3>إضافة منطقة توصيل وسعر الترحيل</h3>
+            <form id="addZoneForm" class="inline-form">
+              <input id="zoneNameInput" type="text" required placeholder="مثال: الرياض / المنشية" />
+              <input id="zoneFeeInput" type="number" min="0" required placeholder="سعر الترحيل (ج.س)" />
+              <button type="submit" class="btn btn-primary">+ إضافة</button>
+            </form>
+            <div id="adminZonesList" class="settings-list"></div>
           </div>
         </div>
       </div>
@@ -255,7 +281,7 @@
           <div class="toggle-group">
             <label class="toggle-option">
               <input type="radio" name="fulfillment" value="delivery" checked />
-              <span>🚚 توصيل إلى العنوان (+1,500 ج.س)</span>
+              <span>🚚 توصيل إلى العنوان (حسب المنطقة)</span>
             </label>
             <label class="toggle-option">
               <input type="radio" name="fulfillment" value="pickup" />
@@ -263,9 +289,13 @@
             </label>
           </div>
         </div>
+        <div class="field full" id="zoneFieldWrap">
+          <label for="deliveryZoneSelect">اختر المنطقة لتحديد سعر الترحيل *</label>
+          <select id="deliveryZoneSelect"></select>
+        </div>
         <div class="field full" id="addressFieldWrap">
-          <label for="custAddress">عنوان التوصيل *</label>
-          <input id="custAddress" type="text" placeholder="المدينة، الحي، أقرب معلم" />
+          <label for="custAddress">تفاصيل العنوان (الحي، الشارع، أقرب معلم) *</label>
+          <input id="custAddress" type="text" placeholder="مثال: شارع المشتل، جوار صيدلية..." />
         </div>
         <div class="field">
           <label for="payMethod">طريقة الدفع</label>
@@ -314,16 +344,16 @@
           <input id="prodStock" type="number" min="0" required value="10" />
         </div>
         <div class="field full">
-          <label for="prodImageFile">صورة المنتج (اختر صورة من جهازك أو هاتفك)</label>
-          <input id="prodImageFile" type="file" accept="image/*" />
-          <div id="prodImagePreviewWrap" class="img-preview-wrap hidden">
-            <img id="prodImagePreview" src="" alt="معاينة صورة المنتج" />
-            <button type="button" id="clearProdImageBtn" class="btn btn-sm btn-danger">إزالة الصورة</button>
-          </div>
+          <label for="prodImageFile">صور المنتج (يمكنك اختيار أكثر من صورة للألوان والأشكال)</label>
+          <input id="prodImageFile" type="file" accept="image/*" multiple />
+          <div id="prodGalleryStrip" class="gallery-strip"></div>
         </div>
         <div class="field full">
-          <label for="prodImageUrl">أو رابط صورة مباشر (اختياري)</label>
-          <input id="prodImageUrl" type="text" placeholder="https://example.com/gift.jpg" />
+          <label for="prodImageUrl">أو أضف رابط صورة مباشر (اختياري)</label>
+          <div class="inline-form">
+            <input id="prodImageUrl" type="text" placeholder="https://example.com/gift.jpg" />
+            <button type="button" id="addImageUrlBtn" class="btn btn-outline btn-sm">+ إضافة الرابط</button>
+          </div>
         </div>
         <div class="field full">
           <label for="prodDesc">الوصف</label>

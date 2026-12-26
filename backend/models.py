@@ -51,6 +51,7 @@ class Product(Base):
     old_price = Column(Float, nullable=True)
     stock_qty = Column(Integer, default=0)
     image_url = Column(String(500), nullable=True)
+    gallery_json = Column(Text, default="[]")
     image_emoji = Column(String(16), default="🎁")
     badge = Column(String(60), nullable=True)
     accent = Column(String(24), default="pink")
@@ -111,3 +112,21 @@ class OrderStatusHistory(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     order = relationship("Order", back_populates="history")
+
+
+class DeliveryZone(Base):
+    __tablename__ = "delivery_zones"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(120), nullable=False, unique=True)
+    fee = Column(Float, nullable=False, default=0.0)
+    is_active = Column(Boolean, default=True)
+
+
+class GiftWrapOption(Base):
+    __tablename__ = "gift_wrap_options"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(120), nullable=False, unique=True)
+    fee = Column(Float, nullable=False, default=0.0)
+    is_active = Column(Boolean, default=True)
