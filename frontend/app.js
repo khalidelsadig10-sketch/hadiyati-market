@@ -1313,6 +1313,9 @@ function renderAll() {
 document.addEventListener("DOMContentLoaded", () => {
   updateAuthUI();
   renderAll();
+  if (["admin", "staff"].includes(currentRole)) {
+    switchView("admin");
+  }
   tryConnectBackend();
 
   document.getElementById("refreshOrdersBtn")?.addEventListener("click", async () => {
@@ -1377,6 +1380,9 @@ document.addEventListener("DOMContentLoaded", () => {
         updateAuthUI();
         document.getElementById("authModal").classList.add("hidden");
         await tryConnectBackend();
+        if (["admin", "staff"].includes(data.user.role)) {
+          switchView("admin");
+        }
         toast(`أهلاً بك يا ${data.user.full_name} 👋`);
         return;
       } catch {}
@@ -1393,6 +1399,9 @@ document.addEventListener("DOMContentLoaded", () => {
     updateAuthUI();
     renderAdmin();
     document.getElementById("authModal").classList.add("hidden");
+    if (["admin", "staff"].includes(authState.user.role)) {
+      switchView("admin");
+    }
     toast(`تم الدخول في وضع العرض المحلي بصلاحية ${authState.user.role}`);
   });
 
