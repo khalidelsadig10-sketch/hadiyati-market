@@ -1,5 +1,5 @@
 const API_BASE = "http://127.0.0.1:8000";
-const WHATSAPP_NUMBER = "249000000000"; // استبدلها برقم واتساب المتجر الفعلي
+const WHATSAPP_NUMBER = "0965317736"; // استبدلها برقم واتساب المتجر الفعلي
 const DELIVERY_FEE = 1500;
 const WRAP_FEE = 1000;
 const STORAGE_KEY = "hola_gifts_state_v1";
@@ -146,6 +146,22 @@ let apiOnline = false;
 let selectedCategory = "all";
 let searchQuery = "";
 let currentRole = authState.user ? authState.user.role : "customer";
+let pendingImageDataUrl = null;
+let pendingImageFilename = "";
+
+function resolveImageUrl(url) {
+  if (!url) return "";
+  if (url.startsWith("/uploads/")) return `${API_BASE}${url}`;
+  return url;
+}
+
+function productMediaHtml(p) {
+  const imgUrl = resolveImageUrl(p.image_url || PRODUCT_IMAGES[p.name]);
+  if (imgUrl) {
+    return `<img src="${imgUrl}" alt="${p.name}" loading="lazy" />`;
+  }
+  return `<span>${p.image_emoji || "🎁"}</span>`;
+}
 
 function loadAuth() {
   try {
@@ -292,14 +308,6 @@ const PRODUCT_IMAGES = {
   "بوكس عيد الميلاد المميز": "images/birthday-box.svg",
   "طقم ساعة وإسوارة هدايا": "images/watch-set.svg",
 };
-
-function productMediaHtml(p) {
-  const imgUrl = p.image_url || PRODUCT_IMAGES[p.name];
-  if (imgUrl) {
-    return `<img src="${imgUrl}" alt="${p.name}" loading="lazy" />`;
-  }
-  return `<span>${p.image_emoji || "🎁"}</span>`;
-}
 
 function renderProducts() {
   const grid = document.getElementById("productGrid");
@@ -719,9 +727,14 @@ function renderAdmin() {
   // Products Table
   document.getElementById("adminProductsBody").innerHTML = state.products
     .map(
-      (p) => `
+      (p) => {
+        const thumbUrl = resolveImageUrl(p.image_url || PRODUCT_IMAGES[p.name]);
+        const media = thumbUrl
+          ? `<img src="${thumbUrl}" alt="${p.name}" class="table-thumb" />`
+          : `${p.image_emoji || "🎁"} `;
+        return `
       <tr>
-        <td>${p.image_emoji || "🎁"} <strong>${p.name}</strong></td>
+        <td>${media}<strong>${p.name}</strong></td>
         <td>${categoryName(p.category_id)}</td>
         <td>${fmt(p.price)}</td>
         <td>${p.stock_qty}</td>
@@ -731,7 +744,8 @@ function renderAdmin() {
           <button class="btn btn-sm btn-danger" onclick="deleteProduct(${p.id})" ${!isAdmin ? "disabled" : ""}>حذف</button>
         </td>
       </tr>
-    `
+    `;
+      }
     )
     .join("");
 }
@@ -765,10 +779,24 @@ function populateCategorySelect() {
     .join("");
 }
 
+function showImagePreview(src) {
+  const wrap = document.getElementById("prodImagePreviewWrap");
+  const img = document.getElementById("prodImagePreview");
+  if (src) {
+    img.src = resolveImageUrl(src);
+    wrap.classList.remove("hidden");
+  } else {
+    img.src = "";
+    wrap.classList.add("hidden");
+  }
+}
+
 window.openEditProduct = function (id) {
   const p = state.products.find((x) => Number(x.id) === Number(id));
   if (!p) return;
   populateCategorySelect();
+  pendingImageDataUrl = null;
+  pendingImageFilename = "";
   document.getElementById("productFormTitle").textContent = "تعديل المنتج";
   document.getElementById("prodId").value = p.id;
   document.getElementById("prodName").value = p.name;
@@ -777,6 +805,9 @@ window.openEditProduct = function (id) {
   document.getElementById("prodPrice").value = p.price;
   document.getElementById("prodStock").value = p.stock_qty;
   document.getElementById("prodDesc").value = p.description || "";
+  document.getElementById("prodImageFile").value = "";
+  document.getElementById("prodImageUrl").value = p.image_url || "";
+  showImagePreview(p.image_url || PRODUCT_IMAGES[p.name] || "");
   document.getElementById("productFormModal").classList.remove("hidden");
 };
 
@@ -803,10 +834,39 @@ window.deleteProduct = async function (id) {
 async function handleProductFormSubmit(e) {
   e.preventDefault();
   const id = document.getElementById("prodId").value;
+  let imageUrl = document.getElementById("prodImageUrl").value.trim() || null;
+
+  if (pendingImageDataUrl) {
+    if (apiOnline) {
+      try {
+        const upRes = await fetch(`${API_BASE}/api/products/upload-image`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ filename: pendingImageFilename, data_url: pendingImageDataUrl }),
+        });
+        if (upRes.status === 401 || upRes.status === 403) {
+          toast("رفع الصور متاح للمدير (Admin) فقط — يرجى تسجيل الدخول");
+          return;
+        }
+        if (upRes.ok) {
+          const upData = await upRes.json();
+          imageUrl = upData.image_url;
+        } else {
+          imageUrl = pendingImageDataUrl;
+        }
+      } catch {
+        imageUrl = pendingImageDataUrl;
+      }
+    } else {
+      imageUrl = pendingImageDataUrl;
+    }
+  }
+
   const data = {
     name: document.getElementById("prodName").value.trim(),
     category_id: Number(document.getElementById("prodCategory").value),
     image_emoji: document.getElementById("prodEmoji").value.trim() || "🎁",
+    image_url: imageUrl,
     price: Number(document.getElementById("prodPrice").value),
     stock_qty: Number(document.getElementById("prodStock").value),
     description: document.getElementById("prodDesc").value.trim(),
@@ -1030,10 +1090,42 @@ document.addEventListener("DOMContentLoaded", () => {
 
   document.getElementById("openAddProductBtn").addEventListener("click", () => {
     populateCategorySelect();
+    pendingImageDataUrl = null;
+    pendingImageFilename = "";
     document.getElementById("productFormTitle").textContent = "إضافة منتج جديد";
     document.getElementById("productForm").reset();
     document.getElementById("prodId").value = "";
+    showImagePreview("");
     document.getElementById("productFormModal").classList.remove("hidden");
+  });
+
+  document.getElementById("prodImageFile").addEventListener("change", (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      toast("حجم الصورة كبير جداً (الحد الأقصى 5 ميجابايت)");
+      e.target.value = "";
+      return;
+    }
+    pendingImageFilename = file.name;
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingImageDataUrl = reader.result;
+      showImagePreview(pendingImageDataUrl);
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById("prodImageUrl").addEventListener("input", (e) => {
+    if (!pendingImageDataUrl) showImagePreview(e.target.value.trim());
+  });
+
+  document.getElementById("clearProdImageBtn").addEventListener("click", () => {
+    pendingImageDataUrl = null;
+    pendingImageFilename = "";
+    document.getElementById("prodImageFile").value = "";
+    document.getElementById("prodImageUrl").value = "";
+    showImagePreview("");
   });
 
   document.getElementById("productForm").addEventListener("submit", handleProductFormSubmit);

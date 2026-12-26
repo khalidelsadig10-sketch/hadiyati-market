@@ -22,6 +22,7 @@ class ProductBase(BaseModel):
     price: float = Field(..., gt=0)
     old_price: Optional[float] = None
     stock_qty: int = Field(default=0, ge=0)
+    image_url: Optional[str] = None
     image_emoji: str = "🎁"
     badge: Optional[str] = None
     accent: str = "pink"
@@ -40,6 +41,7 @@ class ProductUpdate(BaseModel):
     price: Optional[float] = Field(default=None, gt=0)
     old_price: Optional[float] = None
     stock_qty: Optional[int] = Field(default=None, ge=0)
+    image_url: Optional[str] = None
     image_emoji: Optional[str] = None
     badge: Optional[str] = None
     accent: Optional[str] = None
@@ -172,3 +174,8 @@ class TokenOut(BaseModel):
     access_token: str
     token_type: str = "bearer"
     user: UserOut
+
+
+class ImageUploadPayload(BaseModel):
+    filename: str
+    data_url: str

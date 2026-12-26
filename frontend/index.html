@@ -314,6 +314,18 @@
           <input id="prodStock" type="number" min="0" required value="10" />
         </div>
         <div class="field full">
+          <label for="prodImageFile">صورة المنتج (اختر صورة من جهازك أو هاتفك)</label>
+          <input id="prodImageFile" type="file" accept="image/*" />
+          <div id="prodImagePreviewWrap" class="img-preview-wrap hidden">
+            <img id="prodImagePreview" src="" alt="معاينة صورة المنتج" />
+            <button type="button" id="clearProdImageBtn" class="btn btn-sm btn-danger">إزالة الصورة</button>
+          </div>
+        </div>
+        <div class="field full">
+          <label for="prodImageUrl">أو رابط صورة مباشر (اختياري)</label>
+          <input id="prodImageUrl" type="text" placeholder="https://example.com/gift.jpg" />
+        </div>
+        <div class="field full">
           <label for="prodDesc">الوصف</label>
           <textarea id="prodDesc" rows="3"></textarea>
         </div>

@@ -56,6 +56,7 @@ CREATE TABLE IF NOT EXISTS products (
   price DECIMAL(10, 2) NOT NULL,
   old_price DECIMAL(10, 2) NULL,
   stock_qty INT NOT NULL DEFAULT 0,
+  image_url VARCHAR(500) NULL,
   allow_gift_wrap BOOLEAN NOT NULL DEFAULT TRUE,
   allow_card_message BOOLEAN NOT NULL DEFAULT TRUE,
   is_featured BOOLEAN NOT NULL DEFAULT FALSE,

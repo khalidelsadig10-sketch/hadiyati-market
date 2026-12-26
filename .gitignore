@@ -9,6 +9,7 @@ venv/
 # Local MySQL runtime data
 database/mysql_data/
 database/my.ini
+backend/uploads/
 
 # OS & Editors
 .DS_Store

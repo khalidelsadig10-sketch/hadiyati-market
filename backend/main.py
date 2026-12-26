@@ -1,9 +1,12 @@
+import base64
 import os
 import random
+import uuid
 from typing import List, Optional
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
 
 import auth
@@ -13,12 +16,16 @@ from database import Base, SessionLocal, engine, get_db
 
 DELIVERY_FEE = 1500.0
 GIFT_WRAP_FEE = 1000.0
+UPLOADS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads")
+os.makedirs(UPLOADS_DIR, exist_ok=True)
+ALLOWED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
 
 app = FastAPI(
     title="Hola Gifts – Online Store API",
     description="Backend API لمتجر هولا للهدايا (المنتجات، السلة، الطلبات، التوصيل والاستلام، ولوحة التحكم)",
     version="1.0.0",
 )
+app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
 
 origins = os.getenv("ALLOWED_ORIGINS", "*").split(",")
 app.add_middleware(
@@ -194,6 +201,29 @@ def list_products(
         term = f"%{search.strip()}%"
         q = q.filter(models.Product.name.ilike(term) | models.Product.description.ilike(term))
     return q.order_by(models.Product.id.desc()).all()
+
+
+@app.post("/api/products/upload-image")
+def upload_product_image(
+    payload: schemas.ImageUploadPayload,
+    _: models.User = Depends(auth.require_roles("admin")),
+):
+    ext = os.path.splitext(payload.filename or "")[1].lower()
+    if ext not in ALLOWED_IMAGE_EXTS:
+        ext = ".png"
+    if "," not in payload.data_url:
+        raise HTTPException(status_code=400, detail="صيغة الصورة غير صالحة")
+    _, b64_data = payload.data_url.split(",", 1)
+    try:
+        raw_bytes = base64.b64decode(b64_data)
+    except Exception:
+        raise HTTPException(status_code=400, detail="تعذر قراءة بيانات الصورة")
+    if len(raw_bytes) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="حجم الصورة يجب أن لا يتجاوز 5 ميجابايت")
+    filename = f"{uuid.uuid4().hex}{ext}"
+    with open(os.path.join(UPLOADS_DIR, filename), "wb") as f:
+        f.write(raw_bytes)
+    return {"image_url": f"/uploads/{filename}"}
 
 
 @app.post("/api/products", response_model=schemas.ProductOut, status_code=201)

@@ -50,6 +50,7 @@ class Product(Base):
     price = Column(Float, nullable=False)
     old_price = Column(Float, nullable=True)
     stock_qty = Column(Integer, default=0)
+    image_url = Column(String(500), nullable=True)
     image_emoji = Column(String(16), default="🎁")
     badge = Column(String(60), nullable=True)
     accent = Column(String(24), default="pink")
