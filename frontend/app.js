@@ -180,6 +180,7 @@ let currentRole = authState.user ? authState.user.role : "customer";
 let pendingGallery = []; // array of { url, dataUrl, filename }
 let selectedStoreId = "all";
 let knownOrderNumbers = new Set();
+let knownPendingStoreIds = new Set();
 let unreadNewOrders = 0;
 let orderPollTimer = null;
 
@@ -224,22 +225,57 @@ function notifyNewOrder(order) {
 }
 
 async function pollNewOrders() {
-  if (!apiOnline || !authState.token || !["admin", "staff"].includes(currentRole)) return;
+  if (!apiOnline || !authState.token || !["admin", "staff", "super_admin"].includes(currentRole)) return;
   try {
     const res = await fetch(`${API_BASE}/api/orders`, { headers: authHeaders() });
-    if (!res.ok) return;
-    const latest = await res.json();
-    if (!Array.isArray(latest)) return;
-    const brandNew = latest.filter((o) => !knownOrderNumbers.has(o.order_number));
-    if (knownOrderNumbers.size > 0 && brandNew.length > 0) {
-      brandNew.forEach((o) => notifyNewOrder(o));
+    if (res.ok) {
+      const latest = await res.json();
+      if (Array.isArray(latest)) {
+        const brandNew = latest.filter((o) => !knownOrderNumbers.has(o.order_number));
+        if (knownOrderNumbers.size > 0 && brandNew.length > 0) {
+          brandNew.forEach((o) => notifyNewOrder(o));
+        }
+        latest.forEach((o) => knownOrderNumbers.add(o.order_number));
+        state.orders = latest;
+      }
     }
-    latest.forEach((o) => knownOrderNumbers.add(o.order_number));
-    state.orders = latest;
+    if (currentRole === "super_admin") {
+      const sRes = await fetch(`${API_BASE}/api/admin/stores`, { headers: authHeaders() });
+      if (sRes.ok) {
+        const latestStores = await sRes.json();
+        if (Array.isArray(latestStores)) {
+          const newPending = latestStores.filter(
+            (s) => s.status === "pending" && !knownPendingStoreIds.has(s.id)
+          );
+          if (knownPendingStoreIds.size > 0 && newPending.length > 0) {
+            playNewOrderChime();
+            toast(`🏪 طلب إضافة متجر جديد: "${newPending[0].name}" بانتظار موافقتك!`);
+          }
+          latestStores.forEach((s) => {
+            if (s.status === "pending") knownPendingStoreIds.add(s.id);
+          });
+          state.stores = latestStores;
+        }
+      }
+    }
     saveState();
     renderAdmin();
     renderRecentOrders();
   } catch {}
+}
+
+function buildStoreOwnerWhatsAppUrl(store) {
+  let phone = String(store.whatsapp_number || "").replace(/\D/g, "");
+  if (phone.startsWith("0")) phone = "249" + phone.slice(1);
+  let msg = "";
+  if (store.status === "approved") {
+    msg = `مبروك! 🎉\nتمت الموافقة وتفعيل متجرك "${store.name}" في منصة هَديّتي – Hadiyati Market.\nيمكنك الآن تسجيل الدخول ببريدك الإلكتروني وإضافة منتجاتك واستقبال الطلبات مباشرة!`;
+  } else if (store.status === "rejected") {
+    msg = `مرحباً، بخصوص طلب إضافة متجرك "${store.name}" في منصة هَديّتي: لم تتم الموافقة على الطلب حالياً. يمكنك التواصل معنا لمزيد من التفاصيل.`;
+  } else {
+    msg = `مرحباً، تم استلام طلب إضافة متجرك "${store.name}" في منصة هَديّتي وهو قيد المراجعة الآن.`;
+  }
+  return phone ? `https://wa.me/${phone}?text=${encodeURIComponent(msg)}` : "#";
 }
 
 function startOrderPolling() {
@@ -1218,18 +1254,62 @@ function renderAdmin() {
       .join("");
   }
 
-  // Prominent Notification Panel (Admin & Staff)
+  // Store Owner status banner (shows pending / approved / rejected clearly)
+  const statusBanner = document.getElementById("ownerStoreStatusBanner");
+  if (statusBanner) {
+    if (currentRole === "admin" && authState.user?.store_id) {
+      const myStore = (state.stores || []).find((s) => Number(s.id) === Number(authState.user.store_id));
+      if (myStore && myStore.status === "pending") {
+        statusBanner.classList.remove("hidden");
+        statusBanner.style.background = "#fef3c7";
+        statusBanner.style.color = "#92400e";
+        statusBanner.innerHTML = `⏳ <strong>طلب إضافة متجرك "${myStore.name}" قيد المراجعة</strong> من قِبل مدير المنصة. يمكنك تجهيز منتجاتك الآن، وسيظهر متجرك للعملاء فور الموافقة!`;
+      } else if (myStore && myStore.status === "rejected") {
+        statusBanner.classList.remove("hidden");
+        statusBanner.style.background = "#fee2e2";
+        statusBanner.style.color = "#991b1b";
+        statusBanner.innerHTML = `✕ <strong>تم رفض طلب متجرك "${myStore.name}"</strong> حالياً. يرجى التواصل مع مدير المنصة لمزيد من التفاصيل.`;
+      } else {
+        statusBanner.classList.add("hidden");
+      }
+    } else {
+      statusBanner.classList.add("hidden");
+    }
+  }
+
+  // Prominent Notification Panel (Admin, Staff & Super Admin pending stores alert)
+  const pendingStoresCount = (state.stores || []).filter((s) => s.status === "pending").length;
+  const storesBtnEl = document.getElementById("storesApprovalTabBtn");
+  if (storesBtnEl && isSuperAdmin) {
+    storesBtnEl.innerHTML =
+      pendingStoresCount > 0
+        ? `🏪 طلبات المتاجر <span class="notif-badge">${pendingStoresCount}</span>`
+        : "🏪 طلبات المتاجر";
+  }
+
   const pendingList = state.orders.filter((o) => o.status === "pending");
   const panel = document.getElementById("adminNotifBar");
   const panelTitle = document.getElementById("notifPanelTitle");
   const panelList = document.getElementById("notifPanelList");
   if (panel && panelTitle && panelList) {
-    panel.classList.toggle("has-new", pendingList.length > 0 || unreadNewOrders > 0);
-    panelTitle.textContent =
-      pendingList.length > 0
-        ? `🔔 يوجد ${pendingList.length} طلب جديد بانتظار المراجعة!`
-        : "🔔 إشعارات الطلبات الجديدة (لا توجد طلبات معلّقة حالياً)";
-    panelList.innerHTML = pendingList.length
+    const showAlert = pendingList.length > 0 || unreadNewOrders > 0 || (isSuperAdmin && pendingStoresCount > 0);
+    panel.classList.toggle("has-new", showAlert);
+    const titleParts = [];
+    if (pendingList.length > 0) titleParts.push(`${pendingList.length} طلب جديد`);
+    if (isSuperAdmin && pendingStoresCount > 0) titleParts.push(`${pendingStoresCount} طلب متجر بانتظار الموافقة`);
+    panelTitle.textContent = titleParts.length
+      ? `🔔 يوجد ${titleParts.join(" و ")}!`
+      : "🔔 إشعارات الطلبات الجديدة (لا توجد طلبات معلّقة حالياً)";
+    const storeAlertHtml =
+      isSuperAdmin && pendingStoresCount > 0
+        ? `<div class="notif-item" style="border-color:#fbbf24;background:#fffbeb;">
+            <div><strong>🏪 يوجد ${pendingStoresCount} متجر جديد ينتظر موافقتك!</strong></div>
+            <button class="btn btn-sm btn-primary" onclick="document.getElementById('storesApprovalTabBtn').click()">مراجعة طلبات المتاجر</button>
+          </div>`
+        : "";
+    panelList.innerHTML =
+      storeAlertHtml +
+      (pendingList.length
       ? pendingList
           .slice(0, 5)
           .map(
@@ -1247,7 +1327,7 @@ function renderAdmin() {
             </div>`
           )
           .join("")
-      : `<div style="font-size:13px;color:var(--muted);">عندما يرسل أي عميل طلباً جديداً، سيظهر هنا فوراً مع صوت تنبيه وزر تأكيد سريع وزر واتساب.</div>`;
+      : `<div style="font-size:13px;color:var(--muted);">عندما يرسل أي عميل طلباً جديداً، سيظهر هنا فوراً مع صوت تنبيه وزر تأكيد سريع وزر واتساب.</div>`);
   }
 
   // Orders Table
@@ -1368,6 +1448,7 @@ function renderAdmin() {
                   ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
                       ${s.status !== "approved" ? `<button class="btn btn-sm btn-primary" onclick="updateStoreStatus(${s.id}, 'approved')">✓ موافقة وتفعيل</button>` : ""}
                       ${s.status !== "rejected" ? `<button class="btn btn-sm btn-outline" onclick="updateStoreStatus(${s.id}, 'rejected')">✕ رفض</button>` : ""}
+                      ${s.whatsapp_number ? `<a class="btn btn-sm btn-whatsapp" href="${buildStoreOwnerWhatsAppUrl(s)}" target="_blank" rel="noopener">📲 إبلاغ واتساب</a>` : ""}
                       <button class="btn btn-sm btn-danger" onclick="deleteStore(${s.id})">حذف المتجر</button>
                     </div>`
                   : ""
