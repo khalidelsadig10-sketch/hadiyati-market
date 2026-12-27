@@ -1262,6 +1262,44 @@ body {
   font-size: 13px;
 }
 
+.stores-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.store-card {
+  background: #fff;
+  border: 2px solid var(--border);
+  border-radius: 16px;
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: 0.2s;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.store-card:hover,
+.store-card.active {
+  border-color: var(--pink);
+  background: var(--pink-soft);
+}
+
+.store-card .store-icon {
+  font-size: 32px;
+}
+
+.store-card strong {
+  display: block;
+  font-size: 15px;
+}
+
+.store-card span {
+  font-size: 12px;
+  color: var(--muted);
+}
+
 .footer {
   background: var(--dark);
   color: #e2e8f0;

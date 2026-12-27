@@ -14,15 +14,32 @@ from sqlalchemy.orm import relationship
 from database import Base
 
 
+class Store(Base):
+    __tablename__ = "stores"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(160), nullable=False)
+    slug = Column(String(180), unique=True, nullable=False, index=True)
+    description = Column(Text, default="")
+    category = Column(String(80), default="هدايا ومنوعات")
+    city = Column(String(80), default="الخرطوم")
+    whatsapp_number = Column(String(30), nullable=True)
+    logo_emoji = Column(String(16), default="🏪")
+    owner_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    status = Column(String(20), nullable=False, default="pending")  # pending | approved | rejected
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
 class User(Base):
     __tablename__ = "users"
 
     id = Column(Integer, primary_key=True, index=True)
+    store_id = Column(Integer, ForeignKey("stores.id", ondelete="SET NULL"), nullable=True)
     full_name = Column(String(120), nullable=False)
     email = Column(String(160), unique=True, nullable=False, index=True)
     phone = Column(String(30), nullable=True)
     password_hash = Column(String(255), nullable=False)
-    role = Column(String(20), nullable=False, default="customer")  # customer | staff | admin
+    role = Column(String(20), nullable=False, default="customer")  # customer | staff | admin | super_admin
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -44,6 +61,7 @@ class Product(Base):
     __tablename__ = "products"
 
     id = Column(Integer, primary_key=True, index=True)
+    store_id = Column(Integer, ForeignKey("stores.id", ondelete="CASCADE"), nullable=True)
     category_id = Column(Integer, ForeignKey("categories.id", ondelete="SET NULL"), nullable=True)
     name = Column(String(160), nullable=False)
     description = Column(Text, default="")
@@ -67,6 +85,7 @@ class Order(Base):
 
     id = Column(Integer, primary_key=True, index=True)
     order_number = Column(String(32), unique=True, nullable=False, index=True)
+    store_id = Column(Integer, ForeignKey("stores.id", ondelete="SET NULL"), nullable=True)
     user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     customer_name = Column(String(120), nullable=False)
     customer_phone = Column(String(30), nullable=False)
@@ -118,7 +137,8 @@ class DeliveryZone(Base):
     __tablename__ = "delivery_zones"
 
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(120), nullable=False, unique=True)
+    store_id = Column(Integer, ForeignKey("stores.id", ondelete="CASCADE"), nullable=True)
+    name = Column(String(120), nullable=False)
     fee = Column(Float, nullable=False, default=0.0)
     is_active = Column(Boolean, default=True)
 
@@ -127,6 +147,7 @@ class GiftWrapOption(Base):
     __tablename__ = "gift_wrap_options"
 
     id = Column(Integer, primary_key=True, index=True)
-    name = Column(String(120), nullable=False, unique=True)
+    store_id = Column(Integer, ForeignKey("stores.id", ondelete="CASCADE"), nullable=True)
+    name = Column(String(120), nullable=False)
     fee = Column(Float, nullable=False, default=0.0)
     is_active = Column(Boolean, default=True)

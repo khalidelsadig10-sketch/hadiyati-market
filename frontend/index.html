@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#E91E63" />
-  <title>Hola Gifts – هولا للهدايا | المتجر الإلكتروني</title>
+  <title>هَديّتي – Hadiyati Market | منصة المتاجر والهدايا</title>
   <link rel="manifest" href="manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -18,14 +18,15 @@
       <a href="#" class="brand" data-view="store">
         <span class="brand-logo">🎁</span>
         <div class="brand-text">
-          <strong>Hola Gifts</strong>
-          <span>هولا للهدايا · Your Happiness, Our Gift</span>
+          <strong>Hadiyati · هَديّتي</strong>
+          <span>منصة المتاجر والهدايا · Multi-Store Market</span>
         </div>
       </a>
 
       <nav class="nav-links" aria-label="التنقل الرئيسي">
-        <button class="nav-btn active" data-view="store">المتجر</button>
+        <button class="nav-btn active" data-view="store">المتاجر والهدايا</button>
         <button class="nav-btn" data-view="track">تتبع الطلب</button>
+        <button id="openStoreRequestBtn" class="nav-btn">🏪 أضف متجرك</button>
         <button id="adminNavBtn" class="nav-btn hidden" data-view="admin">لوحة التحكم</button>
       </nav>
 
@@ -53,16 +54,16 @@
       <div class="hero">
         <div class="container hero-grid">
           <div class="hero-content">
-            <span class="eyebrow">✨ أهلاً بك في هولا للهدايا</span>
-            <h1>هديتك المثالية<br />تصل <span>بكل حب وأناقة</span></h1>
+            <span class="eyebrow">✨ منصة هَديّتي متعددة المتاجر</span>
+            <h1>كل متاجر الهدايا<br />في <span>مكان واحد أنيق</span></h1>
             <p>
-              تصفح أجمل بوكسات الهدايا، الورود، العطور والشوكولاتة، مع إمكانية إضافة
-              <strong>رسالة تهنئة وتغليف خاص</strong>، واختر بين <strong>التوصيل لباب البيت</strong>
-              أو <strong>الاستلام من المتجر</strong>.
+              تصفح متاجر الهدايا، الورود، العطور والشوكولاتة، واطلب هديتك مع
+              <strong>التغليف الخاص ورسالة التهنئة</strong>.
+              وعندك متجر؟ قدّم طلبك وأضف متجرك الآن!
             </p>
             <div class="hero-cta">
-              <a href="#catalog" class="btn btn-primary">تصفح الهدايا الآن</a>
-              <button class="btn btn-outline" data-view="track">تتبع طلبك</button>
+              <a href="#catalog" class="btn btn-primary">تصفح المتاجر والهدايا</a>
+              <button type="button" id="heroOpenStoreBtn" class="btn btn-outline">🏪 افتح متجرك الآن</button>
             </div>
             <div class="hero-stats">
               <div><strong>+120</strong><span>منتج وهدايا</span></div>
@@ -82,6 +83,17 @@
           </div>
         </div>
       </div>
+
+      <!-- Stores Directory -->
+      <section class="container section" style="padding-bottom:8px;">
+        <div class="section-head">
+          <div>
+            <h2>🏪 المتاجر المعتمدة في المنصة</h2>
+            <p>اضغط على أي متجر لتصفح منتجاته، أو قدّم طلب لإضافة متجرك</p>
+          </div>
+        </div>
+        <div id="storesStrip" class="stores-grid"></div>
+      </section>
 
       <!-- Categories & Search -->
       <section id="catalog" class="container section">
@@ -185,6 +197,7 @@
           <button class="tab-btn" data-tab="products">🎁 المنتجات والمخزون</button>
           <button class="tab-btn" data-tab="wraps">🎀 أنواع التغليف</button>
           <button class="tab-btn" data-tab="zones">🚚 مناطق التوصيل</button>
+          <button id="storesApprovalTabBtn" class="tab-btn hidden" data-tab="stores">🏪 طلبات المتاجر</button>
         </div>
 
         <div id="tab-orders" class="tab-panel active">
@@ -252,6 +265,13 @@
               <button type="submit" class="btn btn-primary">+ إضافة</button>
             </form>
             <div id="adminZonesList" class="settings-list"></div>
+          </div>
+        </div>
+
+        <div id="tab-stores" class="tab-panel">
+          <div class="settings-card">
+            <h3>طلبات إضافة المتاجر الجديدة (موافقة مدير المنصة)</h3>
+            <div id="adminStoresList" class="settings-list"></div>
           </div>
         </div>
       </div>
@@ -405,8 +425,9 @@
         </div>
         <div class="field full demo-hint">
           <strong>حسابات تجريبية:</strong>
-          <div>مدير: <code>admin@holagifts.com</code> / <code>admin123</code></div>
-          <div>موظف: <code>staff@holagifts.com</code> / <code>staff123</code></div>
+          <div>مدير المنصة: <code>superadmin@hadiyati.com</code> / <code>super123</code></div>
+          <div>صاحب متجر Hola Gifts: <code>admin@holagifts.com</code> / <code>admin123</code></div>
+          <div>موظف المتجر: <code>staff@holagifts.com</code> / <code>staff123</code></div>
         </div>
         <div class="field full">
           <button type="submit" class="btn btn-primary btn-block">دخول</button>
@@ -431,6 +452,58 @@
         </div>
         <div class="field full">
           <button type="submit" class="btn btn-primary btn-block">إنشاء حساب</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Store Request Modal -->
+  <div id="storeRequestModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <button class="icon-btn modal-close" data-close="storeRequestModal">✕</button>
+      <h2>🏪 قدّم طلب إضافة متجرك</h2>
+      <p style="margin-top:4px;color:var(--muted);font-size:13px;">
+        أدخل بيانات متجرك وحسابك، وسيصل الطلب لمدير المنصة للمراجعة والموافقة والتفعيل.
+      </p>
+      <form id="storeRequestForm" class="form-grid">
+        <div class="field">
+          <label for="reqStoreName">اسم المتجر *</label>
+          <input id="reqStoreName" type="text" required placeholder="مثال: لمسة ورد للهدايا" />
+        </div>
+        <div class="field">
+          <label for="reqStoreEmoji">شعار / أيقونة المتجر</label>
+          <input id="reqStoreEmoji" type="text" value="🏪" />
+        </div>
+        <div class="field">
+          <label for="reqStoreCategory">تصنيف المتجر</label>
+          <input id="reqStoreCategory" type="text" value="هدايا ومنوعات" />
+        </div>
+        <div class="field">
+          <label for="reqStoreCity">المدينة *</label>
+          <input id="reqStoreCity" type="text" required placeholder="الخرطوم" />
+        </div>
+        <div class="field">
+          <label for="reqStoreWhatsapp">رقم واتساب المتجر *</label>
+          <input id="reqStoreWhatsapp" type="tel" required placeholder="0912345678" />
+        </div>
+        <div class="field">
+          <label for="reqOwnerName">اسم صاحب المتجر *</label>
+          <input id="reqOwnerName" type="text" required placeholder="محمد أحمد" />
+        </div>
+        <div class="field">
+          <label for="reqOwnerEmail">البريد الإلكتروني لصاحب المتجر *</label>
+          <input id="reqOwnerEmail" type="email" required placeholder="owner@mystore.com" />
+        </div>
+        <div class="field">
+          <label for="reqOwnerPassword">كلمة المرور *</label>
+          <input id="reqOwnerPassword" type="password" required minlength="6" placeholder="6 أحرف على الأقل" />
+        </div>
+        <div class="field full">
+          <label for="reqStoreDesc">وصف مختصر عن المتجر</label>
+          <textarea id="reqStoreDesc" rows="2" placeholder="ماذا يبيع متجرك؟"></textarea>
+        </div>
+        <div class="field full">
+          <button type="submit" class="btn btn-primary btn-block">إرسال طلب إضافة المتجر للمراجعة</button>
         </div>
       </form>
     </div>

@@ -1,7 +1,7 @@
 {
-  "name": "Hola Gifts – هولا للهدايا",
-  "short_name": "Hola Gifts",
-  "description": "متجر هولا للهدايا — اطلب هديتك أونلاين مع التغليف الخاص والتوصيل أو الاستلام من المتجر",
+  "name": "هَديّتي – Hadiyati Market",
+  "short_name": "Hadiyati",
+  "description": "منصة هَديّتي للمتاجر والهدايا — تصفح متاجر الهدايا والورود والعطور أو افتح متجرك الخاص",
   "start_url": "./index.html",
   "display": "standalone",
   "background_color": "#FFF7FA",

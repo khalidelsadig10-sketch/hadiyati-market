@@ -5,6 +5,17 @@ const WRAP_FEE = 1000;
 const STORAGE_KEY = "hola_gifts_state_v1";
 const AUTH_KEY = "hola_gifts_auth_v1";
 
+const DEFAULT_STORES = [
+  {
+    id: 1,
+    name: "Hola Gifts – هولا للهدايا",
+    category: "هدايا ومنوعات",
+    city: "الخرطوم",
+    logo_emoji: "🎁",
+    status: "approved",
+  },
+];
+
 const DEFAULT_DELIVERY_ZONES = [
   { id: 1, name: "الخرطوم - وسط", fee: 1500, is_active: true },
   { id: 2, name: "الرياض / المنشية", fee: 2000, is_active: true },
@@ -166,6 +177,7 @@ let selectedCategory = "all";
 let searchQuery = "";
 let currentRole = authState.user ? authState.user.role : "customer";
 let pendingGallery = []; // array of { url, dataUrl, filename }
+let selectedStoreId = "all";
 let knownOrderNumbers = new Set();
 let unreadNewOrders = 0;
 let orderPollTimer = null;
@@ -312,8 +324,10 @@ function updateAuthUI() {
     currentRole = "customer";
     roleSelect.value = "customer";
   }
-  const canSeeAdmin = currentRole === "admin" || currentRole === "staff";
+  const canSeeAdmin = ["admin", "staff", "super_admin"].includes(currentRole);
   if (adminNavBtn) adminNavBtn.classList.toggle("hidden", !canSeeAdmin);
+  const storesTabBtn = document.getElementById("storesApprovalTabBtn");
+  if (storesTabBtn) storesTabBtn.classList.toggle("hidden", currentRole !== "super_admin");
   if (!canSeeAdmin) {
     const adminView = document.getElementById("view-admin");
     if (adminView && adminView.classList.contains("active")) {
@@ -337,6 +351,7 @@ function loadState() {
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
+        stores: parsed.stores || DEFAULT_STORES,
         categories: parsed.categories || DEFAULT_CATEGORIES,
         products: parsed.products || DEFAULT_PRODUCTS,
         orders: parsed.orders || DEFAULT_ORDERS,
@@ -347,6 +362,7 @@ function loadState() {
     }
   } catch {}
   return {
+    stores: DEFAULT_STORES,
     categories: DEFAULT_CATEGORIES,
     products: DEFAULT_PRODUCTS,
     orders: DEFAULT_ORDERS,
@@ -385,18 +401,25 @@ async function tryConnectBackend() {
     apiOnline = true;
     badge.textContent = "متصل بالـ Backend";
     badge.classList.add("online");
-    const [cats, prods, zones, wraps] = await Promise.all([
+    const [stores, cats, prods, zones, wraps] = await Promise.all([
+      fetch(`${API_BASE}/api/stores`).then((r) => r.json()),
       fetch(`${API_BASE}/api/categories`).then((r) => r.json()),
       fetch(`${API_BASE}/api/products`).then((r) => r.json()),
       fetch(`${API_BASE}/api/delivery-zones`).then((r) => r.json()),
       fetch(`${API_BASE}/api/gift-wraps`).then((r) => r.json()),
     ]);
+    if (Array.isArray(stores) && stores.length) state.stores = stores;
     if (Array.isArray(cats) && cats.length) state.categories = cats;
     if (Array.isArray(prods) && prods.length) state.products = prods;
     if (Array.isArray(zones) && zones.length) state.deliveryZones = zones;
     if (Array.isArray(wraps) && wraps.length) state.giftWraps = wraps;
 
-    if (authState.token && ["admin", "staff"].includes(currentRole)) {
+    if (authState.token && currentRole === "super_admin") {
+      const allStoresRes = await fetch(`${API_BASE}/api/admin/stores`, { headers: authHeaders() });
+      if (allStoresRes.ok) state.stores = await allStoresRes.json();
+    }
+
+    if (authState.token && ["admin", "staff", "super_admin"].includes(currentRole)) {
       const ordsRes = await fetch(`${API_BASE}/api/orders`, { headers: authHeaders() });
       if (ordsRes.ok) {
         state.orders = await ordsRes.json();
@@ -412,7 +435,7 @@ async function tryConnectBackend() {
 
 /* Navigation */
 function switchView(viewName) {
-  if (viewName === "admin" && currentRole !== "admin" && currentRole !== "staff") {
+  if (viewName === "admin" && !["admin", "staff", "super_admin"].includes(currentRole)) {
     toast("لوحة التحكم مخصصة للمدير والموظفين فقط — يرجى تسجيل الدخول");
     document.getElementById("authModal").classList.remove("hidden");
     return;
@@ -459,13 +482,41 @@ const PRODUCT_IMAGES = {
   "طقم ساعة وإسوارة هدايا": "images/watch-set.svg",
 };
 
+function renderStoresStrip() {
+  const wrap = document.getElementById("storesStrip");
+  if (!wrap) return;
+  const approved = (state.stores || []).filter((s) => s.status === "approved");
+  const allCard = `
+    <div class="store-card ${selectedStoreId === "all" ? "active" : ""}" onclick="selectStore('all')">
+      <span class="store-icon">✨</span>
+      <div><strong>كل المتاجر</strong><span>${approved.length} متجر معتمد</span></div>
+    </div>`;
+  const cards = approved
+    .map(
+      (s) => `
+      <div class="store-card ${String(selectedStoreId) === String(s.id) ? "active" : ""}" onclick="selectStore(${s.id})">
+        <span class="store-icon">${s.logo_emoji || "🏪"}</span>
+        <div><strong>${s.name}</strong><span>${s.city || ""} · ${s.category || "هدايا"}</span></div>
+      </div>`
+    )
+    .join("");
+  wrap.innerHTML = allCard + cards;
+}
+
+window.selectStore = function (id) {
+  selectedStoreId = id;
+  renderStoresStrip();
+  renderProducts();
+};
+
 function renderProducts() {
   const grid = document.getElementById("productGrid");
   const q = searchQuery.trim().toLowerCase();
   const filtered = state.products.filter((p) => {
+    const matchStore = selectedStoreId === "all" || String(p.store_id || 1) === String(selectedStoreId);
     const matchCat = selectedCategory === "all" || String(p.category_id) === String(selectedCategory);
     const matchSearch = !q || p.name.toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q);
-    return matchCat && matchSearch;
+    return matchStore && matchCat && matchSearch;
   });
 
   if (!filtered.length) {
@@ -872,10 +923,13 @@ function renderOrderTrackResult(order) {
 
 /* Admin Dashboard */
 function renderAdmin() {
-  const canEdit = currentRole === "admin" || currentRole === "staff";
-  const isAdmin = currentRole === "admin";
+  const canEdit = ["admin", "staff", "super_admin"].includes(currentRole);
+  const isAdmin = ["admin", "super_admin"].includes(currentRole);
+  const isSuperAdmin = currentRole === "super_admin";
   document.getElementById("adminAccessBanner").classList.toggle("hidden", canEdit);
   document.getElementById("openAddProductBtn").disabled = !isAdmin;
+  const storesTabBtn = document.getElementById("storesApprovalTabBtn");
+  if (storesTabBtn) storesTabBtn.classList.toggle("hidden", !isSuperAdmin);
 
   const totalProducts = state.products.length;
   const pendingOrders = state.orders.filter((o) => o.status === "pending" || o.status === "confirmed").length;
@@ -1036,7 +1090,64 @@ function renderAdmin() {
   }
 
   populateDeliveryZoneSelect();
+
+  // Super Admin Stores Approval List
+  const storesList = document.getElementById("adminStoresList");
+  if (storesList) {
+    const allStores = state.stores || [];
+    const statusMap = {
+      pending: { label: "بانتظار الموافقة", cls: "soon" },
+      approved: { label: "معتمد ونشط", cls: "active" },
+      rejected: { label: "مرفوض", cls: "soon" },
+    };
+    storesList.innerHTML = allStores.length
+      ? allStores
+          .map((s) => {
+            const st = statusMap[s.status] || { label: s.status, cls: "soon" };
+            return `
+            <div class="setting-item" style="flex-direction:column;align-items:stretch;">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                <div>
+                  <strong>${s.logo_emoji || "🏪"} ${s.name}</strong>
+                  <span>${s.city || ""} · ${s.category || ""} · ${s.whatsapp_number || ""}</span>
+                </div>
+                <span class="zone-pill ${st.cls}">${st.label}</span>
+              </div>
+              ${
+                isSuperAdmin
+                  ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
+                      ${s.status !== "approved" ? `<button class="btn btn-sm btn-primary" onclick="updateStoreStatus(${s.id}, 'approved')">✓ موافقة وتفعيل</button>` : ""}
+                      ${s.status !== "rejected" ? `<button class="btn btn-sm btn-danger" onclick="updateStoreStatus(${s.id}, 'rejected')">✕ رفض</button>` : ""}
+                    </div>`
+                  : ""
+              }
+            </div>`;
+          })
+          .join("")
+      : `<div style="color:var(--muted);font-size:13px;">لا توجد طلبات متاجر بعد.</div>`;
+  }
 }
+
+window.updateStoreStatus = async function (storeId, status) {
+  if (apiOnline) {
+    try {
+      const res = await fetch(`${API_BASE}/api/stores/${storeId}/status`, {
+        method: "PATCH",
+        headers: authHeaders({ "Content-Type": "application/json" }),
+        body: JSON.stringify({ status }),
+      });
+      if (!res.ok) {
+        toast("تحديث حالة المتجر متاح لمدير المنصة (Super Admin) فقط");
+        return;
+      }
+    } catch {}
+  }
+  const s = state.stores.find((x) => Number(x.id) === Number(storeId));
+  if (s) s.status = status;
+  saveState();
+  renderAll();
+  toast(status === "approved" ? "تمت الموافقة وتفعيل المتجر بنجاح! ✅" : "تم رفض طلب المتجر");
+};
 
 window.toggleDeliveryZone = async function (id) {
   const zone = state.deliveryZones.find((z) => Number(z.id) === Number(id));
@@ -1302,6 +1413,7 @@ async function handleProductFormSubmit(e) {
 }
 
 function renderAll() {
+  renderStoresStrip();
   renderCategories();
   renderProducts();
   renderCart();
@@ -1313,10 +1425,63 @@ function renderAll() {
 document.addEventListener("DOMContentLoaded", () => {
   updateAuthUI();
   renderAll();
-  if (authState.user && ["admin", "staff"].includes(authState.user.role)) {
+  if (authState.user && ["admin", "staff", "super_admin"].includes(authState.user.role)) {
     switchView("admin");
   }
   tryConnectBackend();
+
+  ["openStoreRequestBtn", "heroOpenStoreBtn"].forEach((id) => {
+    document.getElementById(id)?.addEventListener("click", () => {
+      document.getElementById("storeRequestModal").classList.remove("hidden");
+    });
+  });
+
+  document.getElementById("storeRequestForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const payload = {
+      store_name: document.getElementById("reqStoreName").value.trim(),
+      logo_emoji: document.getElementById("reqStoreEmoji").value.trim() || "🏪",
+      category: document.getElementById("reqStoreCategory").value.trim() || "هدايا ومنوعات",
+      city: document.getElementById("reqStoreCity").value.trim(),
+      whatsapp_number: document.getElementById("reqStoreWhatsapp").value.trim(),
+      owner_name: document.getElementById("reqOwnerName").value.trim(),
+      owner_email: document.getElementById("reqOwnerEmail").value.trim().toLowerCase(),
+      owner_password: document.getElementById("reqOwnerPassword").value,
+      description: document.getElementById("reqStoreDesc").value.trim(),
+    };
+    let created = null;
+    if (apiOnline) {
+      try {
+        const res = await fetch(`${API_BASE}/api/stores/request`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          toast(data.detail || "تعذر إرسال طلب المتجر");
+          return;
+        }
+        created = data;
+      } catch {}
+    }
+    state.stores.unshift(
+      created || {
+        id: Date.now(),
+        name: payload.store_name,
+        logo_emoji: payload.logo_emoji,
+        category: payload.category,
+        city: payload.city,
+        whatsapp_number: payload.whatsapp_number,
+        status: "pending",
+      }
+    );
+    saveState();
+    e.target.reset();
+    document.getElementById("storeRequestModal").classList.add("hidden");
+    toast("تم إرسال طلب إضافة متجرك بنجاح! بانتظار موافقة مدير المنصة ⏳");
+    renderAll();
+  });
 
   document.getElementById("refreshOrdersBtn")?.addEventListener("click", async () => {
     await pollNewOrders();
@@ -1388,7 +1553,9 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch {}
     }
     // Offline demo fallback
-    if (email === "admin@holagifts.com" && password === "admin123") {
+    if (email === "superadmin@hadiyati.com" && password === "super123") {
+      authState = { token: "demo", user: { full_name: "مدير منصة هَديّتي", email, role: "super_admin" } };
+    } else if (email === "admin@holagifts.com" && password === "admin123") {
       authState = { token: "demo", user: { full_name: "مدير متجر هولا", email, role: "admin" } };
     } else if (email === "staff@holagifts.com" && password === "staff123") {
       authState = { token: "demo", user: { full_name: "موظف الطلبات", email, role: "staff" } };
@@ -1399,7 +1566,7 @@ document.addEventListener("DOMContentLoaded", () => {
     updateAuthUI();
     renderAdmin();
     document.getElementById("authModal").classList.add("hidden");
-    if (["admin", "staff"].includes(authState.user.role)) {
+    if (["admin", "staff", "super_admin"].includes(authState.user.role)) {
       switchView("admin");
     }
     toast(`تم الدخول في وضع العرض المحلي بصلاحية ${authState.user.role}`);

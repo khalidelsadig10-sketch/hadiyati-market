@@ -41,25 +41,65 @@ app.add_middleware(
 def seed_database():
     db = SessionLocal()
     try:
-        if db.query(models.User).count() == 0:
-            db.add_all(
-                [
-                    models.User(
-                        full_name="مدير متجر هولا",
-                        email="admin@holagifts.com",
-                        phone="0912345678",
-                        password_hash=auth.hash_password("admin123"),
-                        role="admin",
-                    ),
-                    models.User(
-                        full_name="موظف الطلبات",
-                        email="staff@holagifts.com",
-                        phone="0912000000",
-                        password_hash=auth.hash_password("staff123"),
-                        role="staff",
-                    ),
-                ]
+        # Ensure Super Admin exists
+        if not db.query(models.User).filter(models.User.email == "superadmin@hadiyati.com").first():
+            db.add(
+                models.User(
+                    full_name="مدير منصة هَديّتي",
+                    email="superadmin@hadiyati.com",
+                    phone="0910000000",
+                    password_hash=auth.hash_password("super123"),
+                    role="super_admin",
+                    is_active=True,
+                )
             )
+            db.commit()
+
+        # Ensure default approved store (Hola Gifts) exists
+        default_store = db.query(models.Store).filter(models.Store.slug == "hola-gifts").first()
+        if not default_store:
+            default_store = models.Store(
+                name="Hola Gifts – هولا للهدايا",
+                slug="hola-gifts",
+                description="أول متجر في منصة هَديّتي — بوكسات هدايا، ورود، عطور وشوكولاتة.",
+                category="هدايا ومنوعات",
+                city="الخرطوم",
+                whatsapp_number="249000000000",
+                logo_emoji="🎁",
+                status="approved",
+            )
+            db.add(default_store)
+            db.commit()
+            db.refresh(default_store)
+
+        if db.query(models.User).filter(models.User.email == "admin@holagifts.com").count() == 0:
+            admin_user = models.User(
+                store_id=default_store.id,
+                full_name="مدير متجر هولا",
+                email="admin@holagifts.com",
+                phone="0912345678",
+                password_hash=auth.hash_password("admin123"),
+                role="admin",
+            )
+            staff_user = models.User(
+                store_id=default_store.id,
+                full_name="موظف الطلبات",
+                email="staff@holagifts.com",
+                phone="0912000000",
+                password_hash=auth.hash_password("staff123"),
+                role="staff",
+            )
+            db.add_all([admin_user, staff_user])
+            db.commit()
+            db.refresh(admin_user)
+            default_store.owner_user_id = admin_user.id
+            db.commit()
+        else:
+            # Backfill store_id on legacy seeded admin/staff if missing
+            for email in ("admin@holagifts.com", "staff@holagifts.com"):
+                u = db.query(models.User).filter(models.User.email == email).first()
+                if u and u.store_id is None:
+                    u.store_id = default_store.id
             db.commit()
 
         if db.query(models.DeliveryZone).count() == 0:
@@ -103,6 +143,7 @@ def seed_database():
             cats = {c.slug: c.id for c in db.query(models.Category).all()}
             products = [
                 models.Product(
+                    store_id=default_store.id,
                     category_id=cats.get("gift-boxes"),
                     name="بوكس السعادة الملكي",
                     description="بوكس هدايا فاخر يضم عطر ناعم، شوكولاتة بلجيكية، وبطاقة إهداء مكتوبة بعناية.",
@@ -110,6 +151,7 @@ def seed_database():
                     badge="الأكثر مبيعاً", accent="pink", is_featured=True,
                 ),
                 models.Product(
+                    store_id=default_store.id,
                     category_id=cats.get("flowers"),
                     name="باقة الورد الوردي الفاخرة",
                     description="تنسيق أنيق من الورد الجوري الوردي مع تغليف حريري وشريط ستان أزرق.",
@@ -117,6 +159,7 @@ def seed_database():
                     badge="توصيل سريع", accent="blue", is_featured=True,
                 ),
                 models.Product(
+                    store_id=default_store.id,
                     category_id=cats.get("perfumes"),
                     name="طقم عطر هولا سيجنتشر",
                     description="عطر زهري فاخر يدوم طويلاً داخل علبة إهداء أنيقة مناسبة لكل المناسبات.",
@@ -124,6 +167,7 @@ def seed_database():
                     badge="خصم خاص", accent="dark", is_featured=True,
                 ),
                 models.Product(
+                    store_id=default_store.id,
                     category_id=cats.get("chocolates"),
                     name="صندوق الشوكولاتة البلجيكية",
                     description="تشكيلة مميزة من 24 قطعة شوكولاتة فاخرة بنكهات البندق والكراميل.",
@@ -131,6 +175,7 @@ def seed_database():
                     accent="pink", is_featured=False,
                 ),
                 models.Product(
+                    store_id=default_store.id,
                     category_id=cats.get("gift-boxes"),
                     name="بوكس عيد الميلاد المميز",
                     description="هدية متكاملة لأعياد الميلاد مع بالون هيليوم، مج حراري، وشوكولاتة.",
@@ -138,6 +183,7 @@ def seed_database():
                     badge="جديد", accent="blue", is_featured=True,
                 ),
                 models.Product(
+                    store_id=default_store.id,
                     category_id=cats.get("accessories"),
                     name="طقم ساعة وإسوارة هدايا",
                     description="طقم إكسسوارات أنيق بتصميم عصري داخل علبة مخملية جاهزة للإهداء.",
@@ -146,6 +192,11 @@ def seed_database():
                 ),
             ]
             db.add_all(products)
+            db.commit()
+        else:
+            db.query(models.Product).filter(models.Product.store_id == None).update(
+                {models.Product.store_id: default_store.id}, synchronize_session=False
+            )
             db.commit()
     finally:
         db.close()
@@ -219,6 +270,83 @@ def my_orders(user: models.User = Depends(auth.get_current_user), db: Session = 
 @app.get("/api/categories", response_model=List[schemas.CategoryOut])
 def list_categories(db: Session = Depends(get_db)):
     return db.query(models.Category).order_by(models.Category.sort_order.asc()).all()
+
+
+# ==================== STORES (MULTI-VENDOR MARKETPLACE) ====================
+@app.get("/api/stores", response_model=List[schemas.StoreOut])
+def list_approved_stores(db: Session = Depends(get_db)):
+    return (
+        db.query(models.Store)
+        .filter(models.Store.status == "approved")
+        .order_by(models.Store.id.asc())
+        .all()
+    )
+
+
+@app.get("/api/admin/stores", response_model=List[schemas.StoreOut])
+def list_all_stores(
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("super_admin")),
+):
+    return db.query(models.Store).order_by(models.Store.created_at.desc()).all()
+
+
+@app.post("/api/stores/request", response_model=schemas.StoreOut, status_code=201)
+def request_new_store(payload: schemas.StoreRequestCreate, db: Session = Depends(get_db)):
+    email = payload.owner_email.strip().lower()
+    if db.query(models.User).filter(models.User.email == email).first():
+        raise HTTPException(status_code=400, detail="البريد الإلكتروني مسجل مسبقاً")
+
+    base_slug = "".join(c if c.isalnum() else "-" for c in payload.store_name.strip().lower()).strip("-") or "store"
+    slug = f"{base_slug}-{random.randint(100, 999)}"
+
+    store = models.Store(
+        name=payload.store_name.strip(),
+        slug=slug,
+        description=payload.description.strip(),
+        category=payload.category.strip(),
+        city=payload.city.strip(),
+        whatsapp_number=payload.whatsapp_number.strip() if payload.whatsapp_number else None,
+        logo_emoji=payload.logo_emoji.strip() or "🏪",
+        status="pending",
+    )
+    db.add(store)
+    db.commit()
+    db.refresh(store)
+
+    owner = models.User(
+        store_id=store.id,
+        full_name=payload.owner_name.strip(),
+        email=email,
+        phone=payload.whatsapp_number.strip() if payload.whatsapp_number else None,
+        password_hash=auth.hash_password(payload.owner_password),
+        role="admin",
+        is_active=True,
+    )
+    db.add(owner)
+    db.commit()
+    db.refresh(owner)
+
+    store.owner_user_id = owner.id
+    db.commit()
+    db.refresh(store)
+    return store
+
+
+@app.patch("/api/stores/{store_id}/status", response_model=schemas.StoreOut)
+def update_store_status(
+    store_id: int,
+    payload: schemas.StoreStatusUpdate,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("super_admin")),
+):
+    store = db.query(models.Store).filter(models.Store.id == store_id).first()
+    if not store:
+        raise HTTPException(status_code=404, detail="المتجر غير موجود")
+    store.status = payload.status
+    db.commit()
+    db.refresh(store)
+    return store
 
 
 # ==================== DELIVERY ZONES ====================
@@ -318,11 +446,14 @@ def delete_gift_wrap(
 @app.get("/api/products", response_model=List[schemas.ProductOut])
 def list_products(
     category_id: Optional[int] = Query(default=None),
+    store_id: Optional[int] = Query(default=None),
     search: Optional[str] = Query(default=None),
     featured: Optional[bool] = Query(default=None),
     db: Session = Depends(get_db),
 ):
     q = db.query(models.Product).filter(models.Product.is_active == True)
+    if store_id is not None:
+        q = q.filter(models.Product.store_id == store_id)
     if category_id is not None:
         q = q.filter(models.Product.category_id == category_id)
     if featured is not None:
@@ -336,7 +467,7 @@ def list_products(
 @app.post("/api/products/upload-image")
 def upload_product_image(
     payload: schemas.ImageUploadPayload,
-    _: models.User = Depends(auth.require_roles("admin")),
+    _: models.User = Depends(auth.require_roles("admin", "super_admin")),
 ):
     ext = os.path.splitext(payload.filename or "")[1].lower()
     if ext not in ALLOWED_IMAGE_EXTS:
@@ -360,9 +491,12 @@ def upload_product_image(
 def create_product(
     payload: schemas.ProductCreate,
     db: Session = Depends(get_db),
-    _: models.User = Depends(auth.require_roles("admin")),
+    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
 ):
-    product = models.Product(**payload.model_dump())
+    data = payload.model_dump()
+    if current_user.role == "admin" and current_user.store_id:
+        data["store_id"] = current_user.store_id
+    product = models.Product(**data)
     db.add(product)
     db.commit()
     db.refresh(product)
@@ -374,11 +508,13 @@ def update_product(
     product_id: int,
     payload: schemas.ProductUpdate,
     db: Session = Depends(get_db),
-    _: models.User = Depends(auth.require_roles("admin")),
+    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
 ):
     product = db.query(models.Product).filter(models.Product.id == product_id).first()
     if not product:
         raise HTTPException(status_code=404, detail="المنتج غير موجود")
+    if current_user.role == "admin" and current_user.store_id and product.store_id not in (None, current_user.store_id):
+        raise HTTPException(status_code=403, detail="لا يمكنك تعديل منتج يخص متجراً آخر")
     for key, value in payload.model_dump(exclude_unset=True).items():
         setattr(product, key, value)
     db.commit()
@@ -390,11 +526,13 @@ def update_product(
 def delete_product(
     product_id: int,
     db: Session = Depends(get_db),
-    _: models.User = Depends(auth.require_roles("admin")),
+    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
 ):
     product = db.query(models.Product).filter(models.Product.id == product_id).first()
     if not product:
         raise HTTPException(status_code=404, detail="المنتج غير موجود")
+    if current_user.role == "admin" and current_user.store_id and product.store_id not in (None, current_user.store_id):
+        raise HTTPException(status_code=403, detail="لا يمكنك حذف منتج يخص متجراً آخر")
     db.delete(product)
     db.commit()
     return {"deleted": True, "id": product_id}
@@ -404,9 +542,11 @@ def delete_product(
 def list_orders(
     status: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    _: models.User = Depends(auth.require_roles("admin", "staff")),
+    current_user: models.User = Depends(auth.require_roles("admin", "staff", "super_admin")),
 ):
     q = db.query(models.Order)
+    if current_user.role in ("admin", "staff") and current_user.store_id:
+        q = q.filter(models.Order.store_id == current_user.store_id)
     if status:
         q = q.filter(models.Order.status == status)
     return q.order_by(models.Order.created_at.desc()).all()
@@ -475,8 +615,15 @@ def create_order(
     total = subtotal + wrap_fee + delivery_fee
     order_number = f"HL-{random.randint(10000, 99999)}"
 
+    inferred_store_id = payload.store_id
+    if not inferred_store_id and order_items and order_items[0].product_id:
+        first_prod = db.query(models.Product).filter(models.Product.id == order_items[0].product_id).first()
+        if first_prod:
+            inferred_store_id = first_prod.store_id
+
     order = models.Order(
         order_number=order_number,
+        store_id=inferred_store_id,
         user_id=current_user.id if current_user else None,
         customer_name=payload.customer_name.strip(),
         customer_phone=payload.customer_phone.strip(),
@@ -504,7 +651,7 @@ def update_order_status(
     order_id: int,
     payload: schemas.OrderStatusUpdate,
     db: Session = Depends(get_db),
-    _: models.User = Depends(auth.require_roles("admin", "staff")),
+    _: models.User = Depends(auth.require_roles("admin", "staff", "super_admin")),
 ):
     order = db.query(models.Order).filter(models.Order.id == order_id).first()
     if not order:
@@ -525,7 +672,7 @@ def update_order_status(
 @app.get("/api/dashboard/stats", response_model=schemas.DashboardStats)
 def dashboard_stats(
     db: Session = Depends(get_db),
-    _: models.User = Depends(auth.require_roles("admin", "staff")),
+    _: models.User = Depends(auth.require_roles("admin", "staff", "super_admin")),
 ):
     products = db.query(models.Product).all()
     orders = db.query(models.Order).all()

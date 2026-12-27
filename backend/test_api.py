@@ -35,7 +35,7 @@ def run_tests():
         assert main.root()["status"] == "ok"
         cats = main.list_categories(db)
         assert len(cats) == 5, f"Expected 5 categories, got {len(cats)}"
-        prods = main.list_products(None, None, None, db)
+        prods = main.list_products(None, None, None, None, db)
         assert len(prods) == 6, f"Expected 6 products, got {len(prods)}"
 
         # 2. Auth Login (Admin & Staff)

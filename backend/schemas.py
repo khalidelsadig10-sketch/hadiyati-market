@@ -16,6 +16,7 @@ class CategoryOut(BaseModel):
 
 
 class ProductBase(BaseModel):
+    store_id: Optional[int] = None
     category_id: Optional[int] = None
     name: str = Field(..., min_length=2, max_length=160)
     description: str = ""
@@ -91,6 +92,7 @@ class OrderStatusHistoryOut(BaseModel):
 
 
 class OrderCreate(BaseModel):
+    store_id: Optional[int] = None
     customer_name: str = Field(..., min_length=2, max_length=120)
     customer_phone: str = Field(..., min_length=6, max_length=30)
     fulfillment_type: Literal["delivery", "pickup"] = "delivery"
@@ -164,6 +166,7 @@ class UserLogin(BaseModel):
 
 class UserOut(BaseModel):
     id: int
+    store_id: Optional[int] = None
     full_name: str
     email: str
     phone: Optional[str] = None
@@ -206,6 +209,39 @@ class GiftWrapCreate(BaseModel):
 class GiftWrapOut(GiftWrapCreate):
     id: int
     is_active: bool = True
+
+    class Config:
+        from_attributes = True
+
+
+class StoreRequestCreate(BaseModel):
+    store_name: str = Field(..., min_length=2, max_length=160)
+    category: str = "هدايا ومنوعات"
+    city: str = "الخرطوم"
+    whatsapp_number: Optional[str] = None
+    description: str = ""
+    logo_emoji: str = "🏪"
+    owner_name: str = Field(..., min_length=2, max_length=120)
+    owner_email: str = Field(..., min_length=5, max_length=160)
+    owner_password: str = Field(..., min_length=6, max_length=100)
+
+
+class StoreStatusUpdate(BaseModel):
+    status: Literal["pending", "approved", "rejected"]
+
+
+class StoreOut(BaseModel):
+    id: int
+    name: str
+    slug: str
+    description: str = ""
+    category: str = "هدايا ومنوعات"
+    city: str = "الخرطوم"
+    whatsapp_number: Optional[str] = None
+    logo_emoji: str = "🏪"
+    owner_user_id: Optional[int] = None
+    status: str
+    created_at: datetime
 
     class Config:
         from_attributes = True
