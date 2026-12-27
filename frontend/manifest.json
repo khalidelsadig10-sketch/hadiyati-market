@@ -4,13 +4,13 @@
   "description": "منصة هَديّتي للمتاجر والهدايا — تصفح متاجر الهدايا والورود والعطور أو افتح متجرك الخاص",
   "start_url": "./index.html",
   "display": "standalone",
-  "background_color": "#FFF7FA",
-  "theme_color": "#E91E63",
+  "background_color": "#FAF8F5",
+  "theme_color": "#7C1D42",
   "dir": "rtl",
   "lang": "ar",
   "icons": [
     {
-      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%23E91E63'/%3E%3Ctext x='96' y='125' font-size='96' text-anchor='middle'%3E%F0%9F%8E%81%3C/text%3E%3C/svg%3E",
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='40' fill='%237C1D42'/%3E%3Ctext x='96' y='125' font-size='96' text-anchor='middle'%3E%F0%9F%8E%81%3C/text%3E%3C/svg%3E",
       "sizes": "192x192",
       "type": "image/svg+xml"
     }

@@ -1,17 +1,17 @@
 :root {
-  --pink: #e91e63;
-  --pink-light: #ff6b9d;
-  --pink-soft: #fff0f5;
-  --blue: #1e88e5;
-  --blue-light: #4fc3f7;
-  --blue-soft: #eef7ff;
-  --dark: #0f172a;
-  --muted: #64748b;
-  --bg: #fff9fb;
-  --surface: #ffffff;
-  --border: #e9e2e8;
+  --pink: #7c1d42;         /* Deep Plum / Luxury Burgundy (Primary) */
+  --pink-light: #a3335e;   /* Soft Rose Plum */
+  --pink-soft: #f8eff2;    /* Warm Blush Tint */
+  --blue: #b88b4a;         /* Warm Champagne Gold (Accent) */
+  --blue-light: #d7b781;   /* Light Gold */
+  --blue-soft: #faf4e8;    /* Soft Ivory Gold */
+  --dark: #1b1619;         /* Deep Espresso Charcoal */
+  --muted: #6c6066;        /* Warm Slate */
+  --bg: #faf8f5;           /* Warm Alabaster Canvas */
+  --surface: #ffffff;      /* Crisp White */
+  --border: #e8e1da;       /* Soft Stone Border */
   --radius: 18px;
-  --shadow: 0 12px 32px rgba(15, 23, 42, 0.08);
+  --shadow: 0 12px 32px rgba(27, 22, 25, 0.08);
 }
 
 * {
@@ -178,10 +178,10 @@ body {
 
 /* Hero */
 .hero {
-  background: radial-gradient(circle at top left, rgba(79, 195, 247, 0.22), transparent 45%),
-              radial-gradient(circle at bottom right, rgba(233, 30, 99, 0.16), transparent 45%),
-              linear-gradient(135deg, #fff5f9 0%, #f3f9ff 100%);
-  padding: 56px 0;
+  background: radial-gradient(circle at top left, rgba(184, 139, 74, 0.14), transparent 48%),
+              radial-gradient(circle at bottom right, rgba(124, 29, 66, 0.10), transparent 48%),
+              linear-gradient(135deg, #fbf7f2 0%, #f7eff2 100%);
+  padding: 56px 0 68px;
   border-bottom: 1px solid var(--border);
 }
 
@@ -327,9 +327,9 @@ body {
 }
 
 .btn-primary {
-  background: linear-gradient(135deg, var(--pink), #f06292);
+  background: linear-gradient(135deg, var(--pink), var(--pink-light));
   color: #fff;
-  box-shadow: 0 10px 20px rgba(233, 30, 99, 0.24);
+  box-shadow: 0 10px 22px rgba(124, 29, 66, 0.22);
 }
 
 .btn-outline {
@@ -468,9 +468,9 @@ body {
   display: block;
 }
 
-.product-media.pink { background: linear-gradient(135deg, #ffe4ee, #fff5f8); }
-.product-media.blue { background: linear-gradient(135deg, #dff2ff, #f3faff); }
-.product-media.dark { background: linear-gradient(135deg, #1e293b, #334155); }
+.product-media.pink { background: linear-gradient(135deg, #f6e7ec, #fbf6f7); }
+.product-media.blue { background: linear-gradient(135deg, #f4ebdb, #fcf9f2); }
+.product-media.dark { background: linear-gradient(135deg, #211a1e, #352930); }
 
 .product-badge {
   position: absolute;
