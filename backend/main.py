@@ -1,3 +1,4 @@
+from collections import defaultdict
 import base64
 import os
 import random
@@ -5,7 +6,7 @@ import time
 import uuid
 from typing import List, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy.orm import Session
@@ -27,6 +28,29 @@ app = FastAPI(
     version="1.0.0",
 )
 app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
+
+# Simple in-memory rate limiter for auth & store request endpoints
+_RATE_BUCKETS = defaultdict(list)
+
+
+def check_rate_limit(request: Request, bucket: str, max_requests: int = 12, window_seconds: int = 60):
+    ip = request.client.host if request.client else "unknown"
+    key = f"{bucket}:{ip}"
+    now = time.time()
+    recent = [t for t in _RATE_BUCKETS[key] if now - t < window_seconds]
+    if len(recent) >= max_requests:
+        raise HTTPException(status_code=429, detail="محاولات كثيرة جداً، يرجى الانتظار دقيقة والمحاولة مرة أخرى")
+    recent.append(now)
+    _RATE_BUCKETS[key] = recent
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
+    return response
 
 origins = os.getenv("ALLOWED_ORIGINS", "*").split(",")
 app.add_middleware(
@@ -252,6 +276,19 @@ def login_user(payload: schemas.UserLogin, db: Session = Depends(get_db)):
     return schemas.TokenOut(access_token=token, user=user)
 
 
+@app.post("/api/auth/forgot-password")
+def forgot_password(payload: dict, request: Request, db: Session = Depends(get_db)):
+    check_rate_limit(request, "forgot", max_requests=5, window_seconds=60)
+    email = str(payload.get("email", "")).strip().lower()
+    if not email:
+        raise HTTPException(status_code=400, detail="يرجى إدخال البريد الإلكتروني")
+    # Return generic success message to avoid leaking registered accounts
+    return {
+        "sent": True,
+        "message": "إذا كان البريد مسجلاً لدينا، فسيتم إرسال تعليمات إعادة تعيين كلمة المرور أو يمكنك التواصل مع مدير المنصة.",
+    }
+
+
 @app.get("/api/auth/me", response_model=schemas.UserOut)
 def get_me(user: models.User = Depends(auth.get_current_user)):
     return user
@@ -397,24 +434,27 @@ def delete_store(
 
 # ==================== DELIVERY ZONES ====================
 @app.get("/api/delivery-zones", response_model=List[schemas.DeliveryZoneOut])
-def list_delivery_zones(db: Session = Depends(get_db)):
-    return (
-        db.query(models.DeliveryZone)
-        .order_by(models.DeliveryZone.is_active.desc(), models.DeliveryZone.fee.asc())
-        .all()
-    )
+def list_delivery_zones(
+    store_id: Optional[int] = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    q = db.query(models.DeliveryZone)
+    if store_id is not None:
+        q = q.filter((models.DeliveryZone.store_id == store_id) | (models.DeliveryZone.store_id == None))
+    return q.order_by(models.DeliveryZone.is_active.desc(), models.DeliveryZone.fee.asc()).all()
 
 
 @app.post("/api/delivery-zones", response_model=schemas.DeliveryZoneOut, status_code=201)
 def create_delivery_zone(
     payload: schemas.DeliveryZoneCreate,
     db: Session = Depends(get_db),
-    _: models.User = Depends(auth.require_roles("admin")),
+    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
 ):
     name = payload.name.strip()
-    if db.query(models.DeliveryZone).filter(models.DeliveryZone.name == name).first():
+    store_id = current_user.store_id if current_user.role == "admin" else None
+    if db.query(models.DeliveryZone).filter(models.DeliveryZone.name == name, models.DeliveryZone.store_id == store_id).first():
         raise HTTPException(status_code=400, detail="هذه المنطقة موجودة مسبقاً")
-    zone = models.DeliveryZone(name=name, fee=payload.fee, is_active=payload.is_active)
+    zone = models.DeliveryZone(store_id=store_id, name=name, fee=payload.fee, is_active=payload.is_active)
     db.add(zone)
     db.commit()
     db.refresh(zone)
@@ -426,11 +466,13 @@ def update_delivery_zone(
     zone_id: int,
     payload: schemas.DeliveryZoneCreate,
     db: Session = Depends(get_db),
-    _: models.User = Depends(auth.require_roles("admin")),
+    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
 ):
     zone = db.query(models.DeliveryZone).filter(models.DeliveryZone.id == zone_id).first()
     if not zone:
         raise HTTPException(status_code=404, detail="المنطقة غير موجودة")
+    if current_user.role == "admin" and current_user.store_id and zone.store_id not in (None, current_user.store_id):
+        raise HTTPException(status_code=403, detail="لا يمكنك تعديل منطقة تخص متجراً آخر")
     zone.name = payload.name.strip()
     zone.fee = payload.fee
     zone.is_active = payload.is_active
@@ -443,11 +485,13 @@ def update_delivery_zone(
 def delete_delivery_zone(
     zone_id: int,
     db: Session = Depends(get_db),
-    _: models.User = Depends(auth.require_roles("admin")),
+    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
 ):
     zone = db.query(models.DeliveryZone).filter(models.DeliveryZone.id == zone_id).first()
     if not zone:
         raise HTTPException(status_code=404, detail="المنطقة غير موجودة")
+    if current_user.role == "admin" and current_user.store_id and zone.store_id not in (None, current_user.store_id):
+        raise HTTPException(status_code=403, detail="لا يمكنك حذف منطقة تخص متجراً آخر")
     db.delete(zone)
     db.commit()
     return {"deleted": True, "id": zone_id}
@@ -455,20 +499,27 @@ def delete_delivery_zone(
 
 # ==================== GIFT WRAP OPTIONS ====================
 @app.get("/api/gift-wraps", response_model=List[schemas.GiftWrapOut])
-def list_gift_wraps(db: Session = Depends(get_db)):
-    return db.query(models.GiftWrapOption).filter(models.GiftWrapOption.is_active == True).order_by(models.GiftWrapOption.fee.asc()).all()
+def list_gift_wraps(
+    store_id: Optional[int] = Query(default=None),
+    db: Session = Depends(get_db),
+):
+    q = db.query(models.GiftWrapOption)
+    if store_id is not None:
+        q = q.filter((models.GiftWrapOption.store_id == store_id) | (models.GiftWrapOption.store_id == None))
+    return q.filter(models.GiftWrapOption.is_active == True).order_by(models.GiftWrapOption.fee.asc()).all()
 
 
 @app.post("/api/gift-wraps", response_model=schemas.GiftWrapOut, status_code=201)
 def create_gift_wrap(
     payload: schemas.GiftWrapCreate,
     db: Session = Depends(get_db),
-    _: models.User = Depends(auth.require_roles("admin")),
+    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
 ):
     name = payload.name.strip()
-    if db.query(models.GiftWrapOption).filter(models.GiftWrapOption.name == name).first():
+    store_id = current_user.store_id if current_user.role == "admin" else None
+    if db.query(models.GiftWrapOption).filter(models.GiftWrapOption.name == name, models.GiftWrapOption.store_id == store_id).first():
         raise HTTPException(status_code=400, detail="هذا النوع من التغليف موجود مسبقاً")
-    wrap = models.GiftWrapOption(name=name, fee=payload.fee, is_active=True)
+    wrap = models.GiftWrapOption(store_id=store_id, name=name, fee=payload.fee, is_active=True)
     db.add(wrap)
     db.commit()
     db.refresh(wrap)
@@ -479,11 +530,13 @@ def create_gift_wrap(
 def delete_gift_wrap(
     wrap_id: int,
     db: Session = Depends(get_db),
-    _: models.User = Depends(auth.require_roles("admin")),
+    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
 ):
     wrap = db.query(models.GiftWrapOption).filter(models.GiftWrapOption.id == wrap_id).first()
     if not wrap:
         raise HTTPException(status_code=404, detail="نوع التغليف غير موجود")
+    if current_user.role == "admin" and current_user.store_id and wrap.store_id not in (None, current_user.store_id):
+        raise HTTPException(status_code=403, detail="لا يمكنك حذف تغليف يخص متجراً آخر")
     db.delete(wrap)
     db.commit()
     return {"deleted": True, "id": wrap_id}

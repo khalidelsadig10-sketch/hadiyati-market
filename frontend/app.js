@@ -1658,6 +1658,24 @@ document.addEventListener("DOMContentLoaded", () => {
     document.getElementById("authModalTitle").textContent = "إنشاء حساب عميل جديد ✨";
   });
 
+  document.getElementById("forgotPwBtn")?.addEventListener("click", async () => {
+    const email = (document.getElementById("loginEmail").value || prompt("أدخل بريدك الإلكتروني لاستعادة كلمة المرور:") || "").trim();
+    if (!email) return;
+    if (apiOnline) {
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/forgot-password`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email }),
+        });
+        const data = await res.json();
+        toast(data.message || "تم استلام طلب الاستعادة");
+        return;
+      } catch {}
+    }
+    toast("تم استلام طلب الاستعادة — تواصل مع مدير المنصة لإعادة التعيين");
+  });
+
   document.getElementById("loginForm").addEventListener("submit", async (e) => {
     e.preventDefault();
     const email = document.getElementById("loginEmail").value.trim().toLowerCase();

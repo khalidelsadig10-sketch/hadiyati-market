@@ -73,7 +73,7 @@ def run_tests():
         assert updated.price == 5500
 
         # 6. Create Delivery Order & Check Stock Decrement
-        zones = main.list_delivery_zones(db)
+        zones = main.list_delivery_zones(None, db)
         order = main.create_order(
             schemas.OrderCreate(
                 customer_name="أحمد",
