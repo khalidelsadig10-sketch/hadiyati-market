@@ -198,6 +198,7 @@
           <button class="tab-btn" data-tab="wraps">🎀 أنواع التغليف</button>
           <button class="tab-btn" data-tab="zones">🚚 مناطق التوصيل</button>
           <button id="storesApprovalTabBtn" class="tab-btn hidden" data-tab="stores">🏪 طلبات المتاجر</button>
+          <button class="tab-btn" data-tab="settings">⚙️ الإعدادات</button>
         </div>
 
         <div id="tab-orders" class="tab-panel active">
@@ -272,6 +273,64 @@
           <div class="settings-card">
             <h3>طلبات إضافة المتاجر الجديدة (موافقة مدير المنصة)</h3>
             <div id="adminStoresList" class="settings-list"></div>
+          </div>
+        </div>
+
+        <div id="tab-settings" class="tab-panel">
+          <div class="settings-card" style="margin-bottom:18px;">
+            <h3>🔐 إعادة تعيين / تغيير كلمة المرور</h3>
+            <form id="changePasswordForm" class="form-grid" style="margin-top:10px;">
+              <div class="field">
+                <label for="setCurrentPw">كلمة المرور الحالية *</label>
+                <div class="pw-wrap">
+                  <input id="setCurrentPw" type="password" required placeholder="••••••" />
+                  <button type="button" class="pw-toggle" data-target="setCurrentPw" aria-label="إظهار أو إخفاء كلمة المرور">👁</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="setNewPw">كلمة المرور الجديدة *</label>
+                <div class="pw-wrap">
+                  <input id="setNewPw" type="password" required minlength="6" placeholder="6 أحرف على الأقل" />
+                  <button type="button" class="pw-toggle" data-target="setNewPw" aria-label="إظهار أو إخفاء كلمة المرور">👁</button>
+                </div>
+              </div>
+              <div class="field full">
+                <button type="submit" class="btn btn-primary">حفظ كلمة المرور الجديدة</button>
+              </div>
+            </form>
+          </div>
+
+          <div id="storeEditCard" class="settings-card">
+            <h3>🏪 تعديل بيانات المتجر</h3>
+            <form id="editStoreForm" class="form-grid" style="margin-top:10px;">
+              <div class="field">
+                <label for="editStoreName">اسم المتجر *</label>
+                <input id="editStoreName" type="text" required />
+              </div>
+              <div class="field">
+                <label for="editStoreEmoji">شعار / أيقونة المتجر</label>
+                <input id="editStoreEmoji" type="text" value="🎁" />
+              </div>
+              <div class="field">
+                <label for="editStoreCategory">التصنيف</label>
+                <input id="editStoreCategory" type="text" />
+              </div>
+              <div class="field">
+                <label for="editStoreCity">المدينة</label>
+                <input id="editStoreCity" type="text" />
+              </div>
+              <div class="field">
+                <label for="editStoreWhatsapp">رقم واتساب المتجر</label>
+                <input id="editStoreWhatsapp" type="tel" />
+              </div>
+              <div class="field full">
+                <label for="editStoreDesc">وصف المتجر</label>
+                <textarea id="editStoreDesc" rows="2"></textarea>
+              </div>
+              <div class="field full">
+                <button type="submit" class="btn btn-primary">حفظ تعديلات المتجر</button>
+              </div>
+            </form>
           </div>
         </div>
       </div>
@@ -421,7 +480,10 @@
         </div>
         <div class="field full">
           <label for="loginPassword">كلمة المرور</label>
-          <input id="loginPassword" type="password" required placeholder="••••••" />
+          <div class="pw-wrap">
+            <input id="loginPassword" type="password" required placeholder="••••••" />
+            <button type="button" class="pw-toggle" data-target="loginPassword" aria-label="إظهار أو إخفاء كلمة المرور">👁</button>
+          </div>
         </div>
         <div class="field full demo-hint">
           <strong>حسابات تجريبية:</strong>
@@ -448,7 +510,10 @@
         </div>
         <div class="field">
           <label for="regPassword">كلمة المرور</label>
-          <input id="regPassword" type="password" required minlength="6" placeholder="6 أحرف على الأقل" />
+          <div class="pw-wrap">
+            <input id="regPassword" type="password" required minlength="6" placeholder="6 أحرف على الأقل" />
+            <button type="button" class="pw-toggle" data-target="regPassword" aria-label="إظهار أو إخفاء كلمة المرور">👁</button>
+          </div>
         </div>
         <div class="field full">
           <button type="submit" class="btn btn-primary btn-block">إنشاء حساب</button>
@@ -496,7 +561,10 @@
         </div>
         <div class="field">
           <label for="reqOwnerPassword">كلمة المرور *</label>
-          <input id="reqOwnerPassword" type="password" required minlength="6" placeholder="6 أحرف على الأقل" />
+          <div class="pw-wrap">
+            <input id="reqOwnerPassword" type="password" required minlength="6" placeholder="6 أحرف على الأقل" />
+            <button type="button" class="pw-toggle" data-target="reqOwnerPassword" aria-label="إظهار أو إخفاء كلمة المرور">👁</button>
+          </div>
         </div>
         <div class="field full">
           <label for="reqStoreDesc">وصف مختصر عن المتجر</label>

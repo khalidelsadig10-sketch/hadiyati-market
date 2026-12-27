@@ -257,6 +257,19 @@ def get_me(user: models.User = Depends(auth.get_current_user)):
     return user
 
 
+@app.post("/api/auth/change-password")
+def change_password(
+    payload: schemas.ChangePasswordPayload,
+    db: Session = Depends(get_db),
+    user: models.User = Depends(auth.get_current_user),
+):
+    if not auth.verify_password(payload.current_password, user.password_hash):
+        raise HTTPException(status_code=400, detail="كلمة المرور الحالية غير صحيحة")
+    user.password_hash = auth.hash_password(payload.new_password)
+    db.commit()
+    return {"updated": True}
+
+
 @app.get("/api/my-orders", response_model=List[schemas.OrderOut])
 def my_orders(user: models.User = Depends(auth.get_current_user), db: Session = Depends(get_db)):
     return (
@@ -347,6 +360,39 @@ def update_store_status(
     db.commit()
     db.refresh(store)
     return store
+
+
+@app.patch("/api/stores/{store_id}", response_model=schemas.StoreOut)
+def update_store_info(
+    store_id: int,
+    payload: schemas.StoreUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
+):
+    if current_user.role == "admin" and current_user.store_id != store_id:
+        raise HTTPException(status_code=403, detail="لا يمكنك تعديل متجر آخر")
+    store = db.query(models.Store).filter(models.Store.id == store_id).first()
+    if not store:
+        raise HTTPException(status_code=404, detail="المتجر غير موجود")
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(store, key, value)
+    db.commit()
+    db.refresh(store)
+    return store
+
+
+@app.delete("/api/stores/{store_id}")
+def delete_store(
+    store_id: int,
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("super_admin")),
+):
+    store = db.query(models.Store).filter(models.Store.id == store_id).first()
+    if not store:
+        raise HTTPException(status_code=404, detail="المتجر غير موجود")
+    db.delete(store)
+    db.commit()
+    return {"deleted": True, "id": store_id}
 
 
 # ==================== DELIVERY ZONES ====================

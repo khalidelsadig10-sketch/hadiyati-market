@@ -164,6 +164,11 @@ class UserLogin(BaseModel):
     password: str
 
 
+class ChangePasswordPayload(BaseModel):
+    current_password: str
+    new_password: str = Field(..., min_length=6, max_length=100)
+
+
 class UserOut(BaseModel):
     id: int
     store_id: Optional[int] = None
@@ -228,6 +233,15 @@ class StoreRequestCreate(BaseModel):
 
 class StoreStatusUpdate(BaseModel):
     status: Literal["pending", "approved", "rejected"]
+
+
+class StoreUpdate(BaseModel):
+    name: Optional[str] = Field(default=None, min_length=2, max_length=160)
+    category: Optional[str] = None
+    city: Optional[str] = None
+    whatsapp_number: Optional[str] = None
+    description: Optional[str] = None
+    logo_emoji: Optional[str] = None
 
 
 class StoreOut(BaseModel):

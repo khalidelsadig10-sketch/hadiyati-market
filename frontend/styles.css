@@ -1300,6 +1300,32 @@ body {
   color: var(--muted);
 }
 
+.pw-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.pw-wrap input {
+  width: 100%;
+  padding-left: 40px;
+}
+
+.pw-toggle {
+  position: absolute;
+  left: 8px;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font-size: 16px;
+  opacity: 0.7;
+  padding: 4px;
+}
+
+.pw-toggle:hover {
+  opacity: 1;
+}
+
 .footer {
   background: var(--dark);
   color: #e2e8f0;

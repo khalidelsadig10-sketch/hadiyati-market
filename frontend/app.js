@@ -1117,7 +1117,8 @@ function renderAdmin() {
                 isSuperAdmin
                   ? `<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">
                       ${s.status !== "approved" ? `<button class="btn btn-sm btn-primary" onclick="updateStoreStatus(${s.id}, 'approved')">✓ موافقة وتفعيل</button>` : ""}
-                      ${s.status !== "rejected" ? `<button class="btn btn-sm btn-danger" onclick="updateStoreStatus(${s.id}, 'rejected')">✕ رفض</button>` : ""}
+                      ${s.status !== "rejected" ? `<button class="btn btn-sm btn-outline" onclick="updateStoreStatus(${s.id}, 'rejected')">✕ رفض</button>` : ""}
+                      <button class="btn btn-sm btn-danger" onclick="deleteStore(${s.id})">حذف المتجر</button>
                     </div>`
                   : ""
               }
@@ -1148,6 +1149,46 @@ window.updateStoreStatus = async function (storeId, status) {
   renderAll();
   toast(status === "approved" ? "تمت الموافقة وتفعيل المتجر بنجاح! ✅" : "تم رفض طلب المتجر");
 };
+
+window.deleteStore = async function (storeId) {
+  if (!confirm("هل أنت متأكد من حذف هذا المتجر؟")) return;
+  if (apiOnline) {
+    try {
+      const res = await fetch(`${API_BASE}/api/stores/${storeId}`, {
+        method: "DELETE",
+        headers: authHeaders(),
+      });
+      if (!res.ok) {
+        toast("حذف المتجر متاح لمدير المنصة (Super Admin) فقط");
+        return;
+      }
+    } catch {}
+  }
+  state.stores = state.stores.filter((s) => Number(s.id) !== Number(storeId));
+  saveState();
+  renderAll();
+  toast("تم حذف المتجر");
+};
+
+function getEditableStore() {
+  const sid = authState.user?.store_id || 1;
+  return state.stores.find((s) => Number(s.id) === Number(sid)) || state.stores[0] || null;
+}
+
+function populateStoreSettingsForm() {
+  const card = document.getElementById("storeEditCard");
+  if (!card) return;
+  const canEditStore = ["admin", "super_admin"].includes(currentRole);
+  card.classList.toggle("hidden", !canEditStore);
+  const store = getEditableStore();
+  if (!store) return;
+  document.getElementById("editStoreName").value = store.name || "";
+  document.getElementById("editStoreEmoji").value = store.logo_emoji || "🎁";
+  document.getElementById("editStoreCategory").value = store.category || "";
+  document.getElementById("editStoreCity").value = store.city || "";
+  document.getElementById("editStoreWhatsapp").value = store.whatsapp_number || "";
+  document.getElementById("editStoreDesc").value = store.description || "";
+}
 
 window.toggleDeliveryZone = async function (id) {
   const zone = state.deliveryZones.find((z) => Number(z.id) === Number(id));
@@ -1419,6 +1460,7 @@ function renderAll() {
   renderCart();
   renderRecentOrders();
   renderAdmin();
+  populateStoreSettingsForm();
 }
 
 /* Events */
@@ -1429,6 +1471,76 @@ document.addEventListener("DOMContentLoaded", () => {
     switchView("admin");
   }
   tryConnectBackend();
+
+  // Password show/hide toggles
+  document.querySelectorAll(".pw-toggle").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const input = document.getElementById(btn.dataset.target);
+      if (!input) return;
+      const show = input.type === "password";
+      input.type = show ? "text" : "password";
+      btn.textContent = show ? "🙈" : "👁";
+    });
+  });
+
+  // Change password form
+  document.getElementById("changePasswordForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const current_password = document.getElementById("setCurrentPw").value;
+    const new_password = document.getElementById("setNewPw").value;
+    if (apiOnline && authState.token) {
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/change-password`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ current_password, new_password }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          toast(data.detail || "تعذر تغيير كلمة المرور");
+          return;
+        }
+        e.target.reset();
+        toast("تم تغيير كلمة المرور بنجاح! 🔐");
+        return;
+      } catch {}
+    }
+    e.target.reset();
+    toast("تم تحديث كلمة المرور (وضع العرض المحلي)");
+  });
+
+  // Edit store info form
+  document.getElementById("editStoreForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const store = getEditableStore();
+    if (!store) return;
+    const payload = {
+      name: document.getElementById("editStoreName").value.trim(),
+      logo_emoji: document.getElementById("editStoreEmoji").value.trim() || "🏪",
+      category: document.getElementById("editStoreCategory").value.trim(),
+      city: document.getElementById("editStoreCity").value.trim(),
+      whatsapp_number: document.getElementById("editStoreWhatsapp").value.trim(),
+      description: document.getElementById("editStoreDesc").value.trim(),
+    };
+    if (apiOnline && authState.token) {
+      try {
+        const res = await fetch(`${API_BASE}/api/stores/${store.id}`, {
+          method: "PATCH",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify(payload),
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          toast(err.detail || "تعذر تعديل بيانات المتجر");
+          return;
+        }
+      } catch {}
+    }
+    Object.assign(store, payload);
+    saveState();
+    renderAll();
+    toast("تم حفظ تعديلات المتجر بنجاح! ✅");
+  });
 
   ["openStoreRequestBtn", "heroOpenStoreBtn"].forEach((id) => {
     document.getElementById(id)?.addEventListener("click", () => {
