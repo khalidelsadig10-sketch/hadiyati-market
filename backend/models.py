@@ -25,7 +25,7 @@ class Store(Base):
     city = Column(String(80), default="الخرطوم")
     whatsapp_number = Column(String(30), nullable=True)
     logo_emoji = Column(String(16), default="🏪")
-    owner_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    owner_user_id = Column(Integer, nullable=True)
     status = Column(String(20), nullable=False, default="pending")  # pending | approved | rejected
     created_at = Column(DateTime, default=datetime.utcnow)
 
