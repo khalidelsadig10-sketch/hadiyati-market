@@ -1,5 +1,6 @@
-const API_BASE = "http://127.0.0.1:8000";
-const WHATSAPP_NUMBER = "0965317736"; // استبدلها برقم واتساب المتجر الفعلي
+const APP_CONFIG = window.HADIYATI_CONFIG || {};
+const API_BASE = APP_CONFIG.API_BASE || "http://127.0.0.1:8000";
+const WHATSAPP_NUMBER = APP_CONFIG.WHATSAPP_NUMBER || "249965317736"; // عدّلها في config.js
 const DELIVERY_FEE = 1500;
 const WRAP_FEE = 1000;
 const STORAGE_KEY = "hola_gifts_state_v1";
@@ -328,6 +329,8 @@ function updateAuthUI() {
   if (adminNavBtn) adminNavBtn.classList.toggle("hidden", !canSeeAdmin);
   const storesTabBtn = document.getElementById("storesApprovalTabBtn");
   if (storesTabBtn) storesTabBtn.classList.toggle("hidden", currentRole !== "super_admin");
+  const staffTabBtn = document.getElementById("staffTabBtn");
+  if (staffTabBtn) staffTabBtn.classList.toggle("hidden", !["admin", "super_admin"].includes(currentRole));
   if (!canSeeAdmin) {
     const adminView = document.getElementById("view-admin");
     if (adminView && adminView.classList.contains("active")) {
@@ -744,6 +747,17 @@ window.quickAdd = function (productId) {
 };
 
 function addToCart(product, quantity, giftWrap, greetingCard) {
+  const productStoreId = Number(product.store_id || 1);
+  if (state.cart.length > 0) {
+    const cartStoreId = Number(state.cart[0].store_id || 1);
+    if (cartStoreId !== productStoreId) {
+      const ok = confirm(
+        `سلتك الحالية تحتوي على منتجات من متجر "${storeNameById(cartStoreId)}".\nهل تريد استبدال السلة بهذا المنتج من "${storeNameById(productStoreId)}"؟`
+      );
+      if (!ok) return;
+      state.cart = [];
+    }
+  }
   const existing = state.cart.find(
     (c) => c.product_id === product.id && c.gift_wrap === giftWrap && c.greeting_card === greetingCard
   );
@@ -752,6 +766,7 @@ function addToCart(product, quantity, giftWrap, greetingCard) {
   } else {
     state.cart.push({
       product_id: product.id,
+      store_id: productStoreId,
       name: product.name,
       price: Number(product.price),
       image_emoji: product.image_emoji || "🎁",
@@ -971,7 +986,88 @@ async function handleCheckoutSubmit(e) {
 }
 
 /* Order Tracking */
+let staffList = [];
+
+async function loadMyOrders() {
+  const sec = document.getElementById("myOrdersSection");
+  const listEl = document.getElementById("myOrdersList");
+  if (!sec || !listEl) return;
+  if (!apiOnline || !authState.token) {
+    sec.classList.add("hidden");
+    return;
+  }
+  try {
+    const res = await fetch(`${API_BASE}/api/my-orders`, { headers: authHeaders() });
+    if (!res.ok) return;
+    const rows = await res.json();
+    if (!Array.isArray(rows) || rows.length === 0) {
+      sec.classList.add("hidden");
+      return;
+    }
+    sec.classList.remove("hidden");
+    listEl.innerHTML = rows
+      .map(
+        (o) => `
+        <div class="mini-order" onclick="selectTrackOrder('${o.order_number}')">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <strong>${o.order_number}</strong>
+            <span class="status-badge ${o.status}">${STATUS_LABELS[o.status] || o.status}</span>
+          </div>
+          <div style="font-size:13px;color:var(--muted);margin-top:6px;">
+            ${o.fulfillment_type === "delivery" ? "🚚 توصيل" : "🏬 استلام من المتجر"}
+          </div>
+          <strong style="color:var(--pink);font-size:14px;">${fmt(o.total_amount)}</strong>
+        </div>`
+      )
+      .join("");
+  } catch {}
+}
+
+async function loadStaffList() {
+  if (!apiOnline || !authState.token || !["admin", "super_admin"].includes(currentRole)) return;
+  try {
+    const res = await fetch(`${API_BASE}/api/staff`, { headers: authHeaders() });
+    if (res.ok) {
+      staffList = await res.json();
+      renderStaffList();
+    }
+  } catch {}
+}
+
+function renderStaffList() {
+  const wrap = document.getElementById("adminStaffList");
+  if (!wrap) return;
+  wrap.innerHTML = staffList.length
+    ? staffList
+        .map(
+          (s) => `
+          <div class="setting-item">
+            <div><strong>👤 ${s.full_name}</strong><span>${s.email} ${s.phone ? `· ${s.phone}` : ""}</span></div>
+            <button class="btn btn-sm btn-danger" onclick="deleteStaff(${s.id})">حذف</button>
+          </div>`
+        )
+        .join("")
+    : `<div style="font-size:13px;color:var(--muted);">لا يوجد موظفون مضافون بعد. أضف أول موظف من النموذج أعلاه.</div>`;
+}
+
+window.deleteStaff = async function (id) {
+  if (!confirm("هل أنت متأكد من حذف حساب هذا الموظف؟")) return;
+  if (apiOnline) {
+    try {
+      const res = await fetch(`${API_BASE}/api/staff/${id}`, { method: "DELETE", headers: authHeaders() });
+      if (!res.ok) {
+        toast("تعذر حذف الموظف");
+        return;
+      }
+    } catch {}
+  }
+  staffList = staffList.filter((s) => Number(s.id) !== Number(id));
+  renderStaffList();
+  toast("تم حذف حساب الموظف");
+};
+
 function renderRecentOrders() {
+  loadMyOrders();
   const wrap = document.getElementById("recentOrdersList");
   wrap.innerHTML = state.orders
     .slice(0, 6)
@@ -1572,6 +1668,7 @@ function renderAll() {
   renderRecentOrders();
   renderAdmin();
   populateStoreSettingsForm();
+  loadStaffList();
 }
 
 /* Events */
@@ -1592,6 +1689,37 @@ document.addEventListener("DOMContentLoaded", () => {
       input.type = show ? "text" : "password";
       btn.textContent = show ? "🙈" : "👁";
     });
+  });
+
+  // Add staff form
+  document.getElementById("addStaffForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const payload = {
+      full_name: document.getElementById("staffNameInput").value.trim(),
+      phone: document.getElementById("staffPhoneInput").value.trim(),
+      email: document.getElementById("staffEmailInput").value.trim().toLowerCase(),
+      password: document.getElementById("staffPwInput").value,
+    };
+    let created = null;
+    if (apiOnline && authState.token) {
+      try {
+        const res = await fetch(`${API_BASE}/api/staff`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          toast(data.detail || "تعذر إضافة الموظف");
+          return;
+        }
+        created = data;
+      } catch {}
+    }
+    staffList.unshift(created || { id: Date.now(), ...payload, role: "staff" });
+    e.target.reset();
+    renderStaffList();
+    toast(`تمت إضافة الموظف: ${payload.full_name} ✅`);
   });
 
   // Change password form

@@ -317,6 +317,58 @@ def my_orders(user: models.User = Depends(auth.get_current_user), db: Session = 
     )
 
 
+# ==================== STAFF MANAGEMENT ====================
+@app.get("/api/staff", response_model=List[schemas.UserOut])
+def list_staff(
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
+):
+    q = db.query(models.User).filter(models.User.role == "staff")
+    if current_user.role == "admin" and current_user.store_id:
+        q = q.filter(models.User.store_id == current_user.store_id)
+    return q.order_by(models.User.created_at.desc()).all()
+
+
+@app.post("/api/staff", response_model=schemas.UserOut, status_code=201)
+def create_staff(
+    payload: schemas.StaffCreate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
+):
+    email = payload.email.strip().lower()
+    if db.query(models.User).filter(models.User.email == email).first():
+        raise HTTPException(status_code=400, detail="البريد الإلكتروني مسجل مسبقاً")
+    staff = models.User(
+        store_id=current_user.store_id or 1,
+        full_name=payload.full_name.strip(),
+        email=email,
+        phone=payload.phone.strip() if payload.phone else None,
+        password_hash=auth.hash_password(payload.password),
+        role="staff",
+        is_active=True,
+    )
+    db.add(staff)
+    db.commit()
+    db.refresh(staff)
+    return staff
+
+
+@app.delete("/api/staff/{user_id}")
+def delete_staff(
+    user_id: int,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
+):
+    staff = db.query(models.User).filter(models.User.id == user_id, models.User.role == "staff").first()
+    if not staff:
+        raise HTTPException(status_code=404, detail="الموظف غير موجود")
+    if current_user.role == "admin" and current_user.store_id and staff.store_id != current_user.store_id:
+        raise HTTPException(status_code=403, detail="لا يمكنك حذف موظف يخص متجراً آخر")
+    db.delete(staff)
+    db.commit()
+    return {"deleted": True, "id": user_id}
+
+
 @app.get("/api/categories", response_model=List[schemas.CategoryOut])
 def list_categories(db: Session = Depends(get_db)):
     return db.query(models.Category).order_by(models.Category.sort_order.asc()).all()

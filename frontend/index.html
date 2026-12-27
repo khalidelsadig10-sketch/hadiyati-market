@@ -185,6 +185,10 @@
         </div>
 
         <div class="recent-orders-wrap">
+          <div id="myOrdersSection" class="hidden" style="margin-bottom:24px;">
+            <h3>📋 طلباتي السابقة</h3>
+            <div id="myOrdersList" class="recent-orders-grid"></div>
+          </div>
           <h3>أحدث الطلبات التجريبية</h3>
           <div id="recentOrdersList" class="recent-orders-grid"></div>
         </div>
@@ -239,6 +243,7 @@
           <button class="tab-btn" data-tab="products">🎁 المنتجات والمخزون</button>
           <button class="tab-btn" data-tab="wraps">🎀 أنواع التغليف</button>
           <button class="tab-btn" data-tab="zones">🚚 مناطق التوصيل</button>
+          <button id="staffTabBtn" class="tab-btn hidden" data-tab="staff">👥 الموظفين</button>
           <button id="storesApprovalTabBtn" class="tab-btn hidden" data-tab="stores">🏪 طلبات المتاجر</button>
           <button class="tab-btn" data-tab="settings">⚙️ الإعدادات</button>
         </div>
@@ -308,6 +313,37 @@
               <button type="submit" class="btn btn-primary">+ إضافة</button>
             </form>
             <div id="adminZonesList" class="settings-list"></div>
+          </div>
+        </div>
+
+        <div id="tab-staff" class="tab-panel">
+          <div class="settings-card">
+            <h3>👥 إضافة موظف جديد لإدارة الطلبات</h3>
+            <form id="addStaffForm" class="form-grid" style="margin-top:10px;">
+              <div class="field">
+                <label for="staffNameInput">اسم الموظف *</label>
+                <input id="staffNameInput" type="text" required placeholder="محمد علي" />
+              </div>
+              <div class="field">
+                <label for="staffPhoneInput">رقم الهاتف</label>
+                <input id="staffPhoneInput" type="tel" placeholder="0912345678" />
+              </div>
+              <div class="field">
+                <label for="staffEmailInput">البريد الإلكتروني *</label>
+                <input id="staffEmailInput" type="email" required placeholder="staff2@holagifts.com" />
+              </div>
+              <div class="field">
+                <label for="staffPwInput">كلمة المرور *</label>
+                <div class="pw-wrap">
+                  <input id="staffPwInput" type="password" required minlength="6" placeholder="6 أحرف على الأقل" />
+                  <button type="button" class="pw-toggle" data-target="staffPwInput" aria-label="إظهار أو إخفاء كلمة المرور">👁</button>
+                </div>
+              </div>
+              <div class="field full">
+                <button type="submit" class="btn btn-primary">+ إضافة موظف</button>
+              </div>
+            </form>
+            <div id="adminStaffList" class="settings-list"></div>
           </div>
         </div>
 
@@ -637,6 +673,7 @@
     </div>
   </footer>
 
+  <script src="config.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
