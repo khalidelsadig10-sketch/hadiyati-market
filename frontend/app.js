@@ -509,6 +509,11 @@ window.selectStore = function (id) {
   renderProducts();
 };
 
+function storeNameById(id) {
+  const s = (state.stores || []).find((x) => Number(x.id) === Number(id || 1));
+  return s ? `${s.logo_emoji || "🏪"} ${s.name}` : "🎁 Hola Gifts";
+}
+
 function renderProducts() {
   const grid = document.getElementById("productGrid");
   const q = searchQuery.trim().toLowerCase();
@@ -537,6 +542,7 @@ function renderProducts() {
           <div class="product-body">
             <span class="product-cat">${categoryName(p.category_id)}</span>
             <h3>${p.name}</h3>
+            <span class="product-store-tag">${storeNameById(p.store_id)}</span>
             <p>${p.description || ""}</p>
             <div class="product-meta">
               <div>
@@ -1542,10 +1548,26 @@ document.addEventListener("DOMContentLoaded", () => {
     toast("تم حفظ تعديلات المتجر بنجاح! ✅");
   });
 
-  ["openStoreRequestBtn", "heroOpenStoreBtn"].forEach((id) => {
+  ["openStoreRequestBtn", "heroOpenStoreBtn", "ctaOpenStoreBtn"].forEach((id) => {
     document.getElementById(id)?.addEventListener("click", () => {
       document.getElementById("storeRequestModal").classList.remove("hidden");
     });
+  });
+
+  const syncHeroSearch = () => {
+    const val = document.getElementById("heroSearchInput")?.value || "";
+    searchQuery = val;
+    const catSearch = document.getElementById("searchInput");
+    if (catSearch) catSearch.value = val;
+    renderProducts();
+    document.getElementById("catalog")?.scrollIntoView({ behavior: "smooth" });
+  };
+  document.getElementById("heroSearchBtn")?.addEventListener("click", syncHeroSearch);
+  document.getElementById("heroSearchInput")?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      syncHeroSearch();
+    }
   });
 
   document.getElementById("storeRequestForm")?.addEventListener("submit", async (e) => {
