@@ -1414,6 +1414,61 @@ body {
   margin-top: 2px;
 }
 
+.store-hero {
+  background: linear-gradient(135deg, #2a1420 0%, #5c1934 55%, #7c1d42 100%);
+  color: #fff;
+  padding: 40px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.store-hero-inner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.store-hero-main {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+}
+
+.store-hero-logo {
+  width: 82px;
+  height: 82px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  font-size: 42px;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.store-hero h1 {
+  margin: 0 0 6px;
+  font-size: clamp(24px, 3.5vw, 34px);
+}
+
+.store-hero p {
+  margin: 0;
+  color: rgba(255, 255, 255, 0.85);
+  max-width: 580px;
+}
+
+.store-hero-meta {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+  font-size: 13px;
+  color: #f3e4b8;
+  font-weight: 700;
+}
+
 .footer {
   background: var(--dark);
   color: #e2e8f0;

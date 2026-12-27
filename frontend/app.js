@@ -503,11 +503,116 @@ function renderStoresStrip() {
   wrap.innerHTML = allCard + cards;
 }
 
+let storeDetailQuery = "";
+
 window.selectStore = function (id) {
   selectedStoreId = id;
-  renderStoresStrip();
-  renderProducts();
+  if (id === "all") {
+    renderStoresStrip();
+    renderProducts();
+    switchView("store");
+    return;
+  }
+  storeDetailQuery = "";
+  const searchEl = document.getElementById("storeDetailSearch");
+  if (searchEl) searchEl.value = "";
+  renderStoreDetailPage(id);
+  switchView("store-detail");
 };
+
+function renderProductCardHtml(p) {
+  const stockClass = p.stock_qty <= 0 ? "out" : p.stock_qty <= 5 ? "low" : "";
+  const stockText = p.stock_qty <= 0 ? "نفد المخزون" : p.stock_qty <= 5 ? `متبقي ${p.stock_qty}` : "متوفر";
+  return `
+    <article class="product-card">
+      <div class="product-media ${p.accent || "pink"}">
+        ${p.badge ? `<span class="product-badge">${p.badge}</span>` : ""}
+        ${productMediaHtml(p)}
+      </div>
+      <div class="product-body">
+        <span class="product-cat">${categoryName(p.category_id)}</span>
+        <h3>${p.name}</h3>
+        <span class="product-store-tag">${storeNameById(p.store_id)}</span>
+        <p>${p.description || ""}</p>
+        <div class="product-meta">
+          <div>
+            <span class="price">${fmt(p.price)}</span>
+            ${p.old_price ? `<span class="old-price">${fmt(p.old_price)}</span>` : ""}
+          </div>
+          <span class="stock-tag ${stockClass}">${stockText}</span>
+        </div>
+        <div class="product-actions">
+          <button class="btn btn-primary btn-sm" onclick="openProductModal(${p.id})" ${p.stock_qty <= 0 ? "disabled" : ""}>تخصيص وإضافة</button>
+          <button class="btn btn-outline btn-sm" onclick="quickAdd(${p.id})" title="إضافة سريعة" ${p.stock_qty <= 0 ? "disabled" : ""}>+ سلة</button>
+        </div>
+      </div>
+    </article>
+  `;
+}
+
+function renderStoreDetailPage(storeId) {
+  const store = (state.stores || []).find((s) => Number(s.id) === Number(storeId));
+  if (!store) {
+    switchView("store");
+    return;
+  }
+  const storeProds = state.products.filter((p) => Number(p.store_id || 1) === Number(store.id));
+  const q = storeDetailQuery.trim().toLowerCase();
+  const visibleProds = storeProds.filter(
+    (p) => !q || p.name.toLowerCase().includes(q) || (p.description || "").toLowerCase().includes(q)
+  );
+
+  let phone = String(store.whatsapp_number || "").replace(/\D/g, "");
+  if (phone.startsWith("0")) phone = "249" + phone.slice(1);
+  const waHref = phone ? `https://wa.me/${phone}?text=${encodeURIComponent(`مرحباً متجر ${store.name} عبر منصة هَديّتي 🎁`)}` : "#";
+
+  const hero = document.getElementById("storeDetailHero");
+  if (hero) {
+    hero.innerHTML = `
+      <div class="container">
+        <button type="button" class="btn btn-sm btn-outline" style="margin-bottom:18px;background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.3);" onclick="switchView('store')">
+          → العودة لكل المتاجر
+        </button>
+        <div class="store-hero-inner">
+          <div class="store-hero-main">
+            <div class="store-hero-logo">${store.logo_emoji || "🏪"}</div>
+            <div>
+              <h1>${store.name}</h1>
+              <p>${store.description || "متجر معتمد داخل منصة هَديّتي للطلبات والتغليف الخاص."}</p>
+              <div class="store-hero-meta">
+                <span>📍 ${store.city || "السودان"}</span>
+                <span>•</span>
+                <span>🏷️ ${store.category || "هدايا ومنوعات"}</span>
+                <span>•</span>
+                <span>🎁 ${storeProds.length} منتج</span>
+              </div>
+            </div>
+          </div>
+          ${phone ? `<a href="${waHref}" target="_blank" rel="noopener" class="btn btn-whatsapp">📲 تواصل مع المتجر واتساب</a>` : ""}
+        </div>
+      </div>
+    `;
+  }
+
+  const countEl = document.getElementById("storeDetailCount");
+  if (countEl) countEl.textContent = `عرض ${visibleProds.length} من أصل ${storeProds.length} منتج`;
+
+  const zonesEl = document.getElementById("storeDetailZones");
+  if (zonesEl) {
+    const activeZ = state.deliveryZones.filter((z) => z.is_active !== false);
+    const soonZ = state.deliveryZones.filter((z) => z.is_active === false);
+    zonesEl.innerHTML =
+      activeZ.map((z) => `<span class="zone-pill active">✅ ${z.name} (${fmt(z.fee)})</span>`).join("") +
+      soonZ.map((z) => `<span class="zone-pill soon">⏳ قريباً: ${z.name}</span>`).join("");
+  }
+
+  const grid = document.getElementById("storeDetailGrid");
+  if (grid) {
+    grid.innerHTML = visibleProds.length
+      ? visibleProds.map(renderProductCardHtml).join("")
+      : `<div class="kpi-card" style="grid-column:1/-1;text-align:center;">لا توجد منتجات في هذا المتجر مطابقة لبحثك حالياً.</div>`;
+  }
+}
 
 function storeNameById(id) {
   const s = (state.stores || []).find((x) => Number(x.id) === Number(id || 1));
@@ -1769,6 +1874,11 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("searchInput").addEventListener("input", (e) => {
     searchQuery = e.target.value;
     renderProducts();
+  });
+
+  document.getElementById("storeDetailSearch")?.addEventListener("input", (e) => {
+    storeDetailQuery = e.target.value;
+    if (selectedStoreId !== "all") renderStoreDetailPage(selectedStoreId);
   });
 
   document.getElementById("roleSelect").addEventListener("change", (e) => {
