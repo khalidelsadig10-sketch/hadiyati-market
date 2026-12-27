@@ -1034,17 +1034,52 @@ async function loadStaffList() {
   } catch {}
 }
 
+const PERM_LABELS = {
+  orders: "📦 الطلبات",
+  products: "🎁 المنتجات",
+  settings: "🚚 التغليف والتوصيل",
+  reports: "📊 التقارير",
+};
+
+function getUserPerms() {
+  if (["admin", "super_admin"].includes(currentRole)) {
+    return ["orders", "products", "settings", "reports"];
+  }
+  if (currentRole === "staff" && authState.user?.permissions_json) {
+    try {
+      const parsed = JSON.parse(authState.user.permissions_json);
+      if (Array.isArray(parsed)) return parsed;
+    } catch {}
+  }
+  return currentRole === "staff" ? ["orders"] : [];
+}
+
+function hasPerm(perm) {
+  return getUserPerms().includes(perm);
+}
+
 function renderStaffList() {
   const wrap = document.getElementById("adminStaffList");
   if (!wrap) return;
   wrap.innerHTML = staffList.length
     ? staffList
         .map(
-          (s) => `
-          <div class="setting-item">
-            <div><strong>👤 ${s.full_name}</strong><span>${s.email} ${s.phone ? `· ${s.phone}` : ""}</span></div>
-            <button class="btn btn-sm btn-danger" onclick="deleteStaff(${s.id})">حذف</button>
-          </div>`
+          (s) => {
+            let perms = ["orders"];
+            try {
+              const p = JSON.parse(s.permissions_json || '["orders"]');
+              if (Array.isArray(p)) perms = p;
+            } catch {}
+            const badges = perms.map((k) => `<span class="perm-pill">${PERM_LABELS[k] || k}</span>`).join("");
+            return `
+          <div class="setting-item" style="flex-direction:column;align-items:stretch;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+              <div><strong>👤 ${s.full_name}</strong><span>${s.email} ${s.phone ? `· ${s.phone}` : ""}</span></div>
+              <button class="btn btn-sm btn-danger" onclick="deleteStaff(${s.id})">حذف</button>
+            </div>
+            <div style="margin-top:6px;">${badges}</div>
+          </div>`;
+          }
         )
         .join("")
     : `<div style="font-size:13px;color:var(--muted);">لا يوجد موظفون مضافون بعد. أضف أول موظف من النموذج أعلاه.</div>`;
@@ -1130,11 +1165,19 @@ function renderOrderTrackResult(order) {
 
 /* Admin Dashboard */
 function renderAdmin() {
-  const canEdit = ["admin", "staff", "super_admin"].includes(currentRole);
-  const isAdmin = ["admin", "super_admin"].includes(currentRole);
+  const canEdit = hasPerm("orders");
+  const isAdmin = hasPerm("products");
+  const canManageSettings = hasPerm("settings");
+  const canSeeReports = hasPerm("reports");
   const isSuperAdmin = currentRole === "super_admin";
-  document.getElementById("adminAccessBanner").classList.toggle("hidden", canEdit);
+  document.getElementById("adminAccessBanner").classList.toggle("hidden", ["admin", "staff", "super_admin"].includes(currentRole));
+  document.getElementById("openAddProductBtn").classList.toggle("hidden", !isAdmin);
   document.getElementById("openAddProductBtn").disabled = !isAdmin;
+  document.querySelector('.tab-btn[data-tab="products"]')?.classList.toggle("hidden", !isAdmin);
+  document.querySelector('.tab-btn[data-tab="wraps"]')?.classList.toggle("hidden", !canManageSettings);
+  document.querySelector('.tab-btn[data-tab="zones"]')?.classList.toggle("hidden", !canManageSettings);
+  document.getElementById("kpiGrid")?.classList.toggle("hidden", !canSeeReports);
+  document.querySelector(".chart-card")?.classList.toggle("hidden", !canSeeReports);
   const storesTabBtn = document.getElementById("storesApprovalTabBtn");
   if (storesTabBtn) storesTabBtn.classList.toggle("hidden", !isSuperAdmin);
 
@@ -1694,11 +1737,13 @@ document.addEventListener("DOMContentLoaded", () => {
   // Add staff form
   document.getElementById("addStaffForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    const permissions = Array.from(document.querySelectorAll('input[name="staffPerm"]:checked')).map((el) => el.value);
     const payload = {
       full_name: document.getElementById("staffNameInput").value.trim(),
       phone: document.getElementById("staffPhoneInput").value.trim(),
       email: document.getElementById("staffEmailInput").value.trim().toLowerCase(),
       password: document.getElementById("staffPwInput").value,
+      permissions: permissions.length ? permissions : ["orders"],
     };
     let created = null;
     if (apiOnline && authState.token) {
@@ -1716,10 +1761,12 @@ document.addEventListener("DOMContentLoaded", () => {
         created = data;
       } catch {}
     }
-    staffList.unshift(created || { id: Date.now(), ...payload, role: "staff" });
+    staffList.unshift(
+      created || { id: Date.now(), ...payload, role: "staff", permissions_json: JSON.stringify(payload.permissions) }
+    );
     e.target.reset();
     renderStaffList();
-    toast(`تمت إضافة الموظف: ${payload.full_name} ✅`);
+    toast(`تمت إضافة الموظف "${payload.full_name}" بصلاحياته المخصصة ✅`);
   });
 
   // Change password form

@@ -1,4 +1,5 @@
 from collections import defaultdict
+import json
 import base64
 import os
 import random
@@ -338,6 +339,8 @@ def create_staff(
     email = payload.email.strip().lower()
     if db.query(models.User).filter(models.User.email == email).first():
         raise HTTPException(status_code=400, detail="البريد الإلكتروني مسجل مسبقاً")
+    allowed = {"orders", "products", "settings", "reports"}
+    clean_perms = [p for p in payload.permissions if p in allowed] or ["orders"]
     staff = models.User(
         store_id=current_user.store_id or 1,
         full_name=payload.full_name.strip(),
@@ -345,9 +348,30 @@ def create_staff(
         phone=payload.phone.strip() if payload.phone else None,
         password_hash=auth.hash_password(payload.password),
         role="staff",
+        permissions_json=json.dumps(clean_perms),
         is_active=True,
     )
     db.add(staff)
+    db.commit()
+    db.refresh(staff)
+    return staff
+
+
+@app.patch("/api/staff/{user_id}/permissions", response_model=schemas.UserOut)
+def update_staff_permissions(
+    user_id: int,
+    payload: schemas.StaffPermissionsUpdate,
+    db: Session = Depends(get_db),
+    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
+):
+    staff = db.query(models.User).filter(models.User.id == user_id, models.User.role == "staff").first()
+    if not staff:
+        raise HTTPException(status_code=404, detail="الموظف غير موجود")
+    if current_user.role == "admin" and current_user.store_id and staff.store_id != current_user.store_id:
+        raise HTTPException(status_code=403, detail="لا يمكنك تعديل موظف يخص متجراً آخر")
+    allowed = {"orders", "products", "settings", "reports"}
+    clean_perms = [p for p in payload.permissions if p in allowed] or ["orders"]
+    staff.permissions_json = json.dumps(clean_perms)
     db.commit()
     db.refresh(staff)
     return staff

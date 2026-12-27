@@ -1732,6 +1732,36 @@ body {
   }
 }
 
+.perm-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 8px;
+}
+
+.perm-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: #fff9fb;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.perm-pill {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: var(--blue-soft);
+  color: var(--pink);
+  margin: 4px 0 0 4px;
+}
+
 .footer {
   background: var(--dark);
   color: #e2e8f0;

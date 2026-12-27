@@ -176,6 +176,7 @@ class UserOut(BaseModel):
     email: str
     phone: Optional[str] = None
     role: str
+    permissions_json: Optional[str] = '["orders"]'
 
     class Config:
         from_attributes = True
@@ -266,3 +267,8 @@ class StaffCreate(BaseModel):
     email: str = Field(..., min_length=5, max_length=160)
     phone: Optional[str] = None
     password: str = Field(..., min_length=6, max_length=100)
+    permissions: List[str] = Field(default_factory=lambda: ["orders"])
+
+
+class StaffPermissionsUpdate(BaseModel):
+    permissions: List[str]

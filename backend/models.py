@@ -40,6 +40,7 @@ class User(Base):
     phone = Column(String(30), nullable=True)
     password_hash = Column(String(255), nullable=False)
     role = Column(String(20), nullable=False, default="customer")  # customer | staff | admin | super_admin
+    permissions_json = Column(Text, default='["orders"]')
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
