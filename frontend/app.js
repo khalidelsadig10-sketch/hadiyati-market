@@ -1313,7 +1313,7 @@ function renderAll() {
 document.addEventListener("DOMContentLoaded", () => {
   updateAuthUI();
   renderAll();
-  if (["admin", "staff"].includes(currentRole)) {
+  if (authState.user && ["admin", "staff"].includes(authState.user.role)) {
     switchView("admin");
   }
   tryConnectBackend();
