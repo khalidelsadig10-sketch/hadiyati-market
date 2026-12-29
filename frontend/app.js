@@ -240,22 +240,30 @@ async function pollNewOrders() {
       }
     }
     if (currentRole === "super_admin") {
-      const sRes = await fetch(`${API_BASE}/api/admin/stores`, { headers: authHeaders() });
-      if (sRes.ok) {
-        const latestStores = await sRes.json();
-        if (Array.isArray(latestStores)) {
-          const newPending = latestStores.filter(
-            (s) => s.status === "pending" && !knownPendingStoreIds.has(s.id)
-          );
-          if (knownPendingStoreIds.size > 0 && newPending.length > 0) {
-            playNewOrderChime();
-            toast(`🏪 طلب إضافة متجر جديد: "${newPending[0].name}" بانتظار موافقتك!`);
+      const ovRes = await fetch(`${API_BASE}/api/admin/stores/overview`, { headers: authHeaders() });
+      if (ovRes.ok) {
+        const latestOv = await ovRes.json();
+        const latestStores = latestOv.stores || [];
+        const newPending = latestStores.filter(
+          (s) => s.status === "pending" && !knownPendingStoreIds.has(s.id)
+        );
+        if (knownPendingStoreIds.size > 0 && newPending.length > 0) {
+          playNewOrderChime();
+          toast(`🏪 طلب إضافة متجر جديد: "${newPending[0].name}" بانتظار موافقتك!`);
+          if ("Notification" in window && Notification.permission === "granted") {
+            try {
+              new Notification("طلب متجر جديد في هَديّتي 🏪", {
+                body: `المتجر: ${newPending[0].name}\nصاحب المتجر: ${newPending[0].owner_name || "-"}`,
+              });
+            } catch {}
           }
-          latestStores.forEach((s) => {
-            if (s.status === "pending") knownPendingStoreIds.add(s.id);
-          });
-          state.stores = latestStores;
         }
+        latestStores.forEach((s) => {
+          if (s.status === "pending") knownPendingStoreIds.add(s.id);
+        });
+        saOverview = latestOv;
+        state.stores = latestStores;
+        renderSuperAdmin();
       }
     }
     saveState();
@@ -281,7 +289,10 @@ function buildStoreOwnerWhatsAppUrl(store) {
 function startOrderPolling() {
   if (orderPollTimer) clearInterval(orderPollTimer);
   state.orders.forEach((o) => knownOrderNumbers.add(o.order_number));
-  if (["admin", "staff"].includes(currentRole)) {
+  (state.stores || []).forEach((s) => {
+    if (s.status === "pending") knownPendingStoreIds.add(s.id);
+  });
+  if (["admin", "staff", "super_admin"].includes(currentRole)) {
     if ("Notification" in window && Notification.permission === "default") {
       Notification.requestPermission().catch(() => {});
     }

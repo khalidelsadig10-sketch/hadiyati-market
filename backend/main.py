@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 import auth
 import models
+import notifications
 import schemas
 from database import Base, SessionLocal, engine, get_db
 
@@ -547,6 +548,14 @@ def request_new_store(payload: schemas.StoreRequestCreate, db: Session = Depends
     store.owner_user_id = owner.id
     db.commit()
     db.refresh(store)
+    notifications.notify_superadmin_new_store(
+        store_name=store.name,
+        category=store.category or "",
+        city=store.city or "",
+        owner_name=owner.full_name,
+        owner_email=owner.email,
+        whatsapp_number=store.whatsapp_number or "",
+    )
     return store
 
 
@@ -563,6 +572,10 @@ def update_store_status(
     store.status = payload.status
     db.commit()
     db.refresh(store)
+    if store.owner_user_id:
+        owner = db.query(models.User).filter(models.User.id == store.owner_user_id).first()
+        if owner:
+            notifications.notify_owner_store_status(owner.email, store.name, store.status)
     return store
 
 
