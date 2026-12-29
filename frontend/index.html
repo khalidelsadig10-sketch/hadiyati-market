@@ -195,6 +195,59 @@
       </div>
     </section>
 
+    <!-- ===================== SUPER ADMIN PLATFORM VIEW ===================== -->
+    <section id="view-superadmin" class="view">
+      <div class="sa-hero">
+        <div class="container sa-hero-inner">
+          <div>
+            <span class="eyebrow" style="background:rgba(255,255,255,0.14);color:#f3e4b8;box-shadow:none;">مدير النظام · Super Admin</span>
+            <h1>لوحة إدارة منصة هَديّتي</h1>
+            <p>مراقبة المتاجر المشتركة، مراجعة طلبات الانضمام، وعرض إحصائيات المبيعات والمنتجات لكل متجر.</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" id="saRefreshBtn" class="btn btn-outline" style="background:rgba(255,255,255,0.12);color:#fff;border-color:rgba(255,255,255,0.28);">🔄 تحديث</button>
+            <button type="button" id="saChangePwBtn" class="btn btn-primary">🔐 كلمة المرور</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="container section">
+        <div id="saKpiGrid" class="kpi-grid"></div>
+
+        <div class="admin-header" style="margin-top:8px;">
+          <div>
+            <h2 style="margin:0;">🏪 المتاجر المشتركة وطلبات الاشتراك</h2>
+            <p style="margin:2px 0 0;color:var(--muted);font-size:13px;">اضغط على «عرض التفاصيل» لأي متجر لرؤية عدد منتجاته، طلباته المباعة، ومبيعاته.</p>
+          </div>
+          <div id="saFilterChips" class="chips" style="margin-bottom:0;padding-bottom:0;">
+            <button class="chip active" data-safilter="all">الكل</button>
+            <button class="chip" data-safilter="pending">⏳ بانتظار الموافقة</button>
+            <button class="chip" data-safilter="approved">✅ معتمدة</button>
+            <button class="chip" data-safilter="rejected">✕ مرفوضة</button>
+          </div>
+        </div>
+
+        <div class="table-card">
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>المتجر</th>
+                  <th>المدينة والتصنيف</th>
+                  <th>المنتجات</th>
+                  <th>الطلبات (المباعة)</th>
+                  <th>المبيعات</th>
+                  <th>الحالة</th>
+                  <th>إجراءات</th>
+                </tr>
+              </thead>
+              <tbody id="saStoresTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
     <!-- ===================== ADMIN / STAFF VIEW ===================== -->
     <section id="view-admin" class="view">
       <div class="container section">
@@ -669,6 +722,41 @@
         </div>
         <div class="field full">
           <button type="submit" class="btn btn-primary btn-block">إرسال طلب إضافة المتجر للمراجعة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Super Admin Store Details Modal -->
+  <div id="saStoreDetailModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-lg">
+      <button class="icon-btn modal-close" data-close="saStoreDetailModal">✕</button>
+      <div id="saStoreDetailContent"></div>
+    </div>
+  </div>
+
+  <!-- Super Admin Change Password Modal -->
+  <div id="saPwModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <button class="icon-btn modal-close" data-close="saPwModal">✕</button>
+      <h2>🔐 تغيير كلمة مرور مدير النظام</h2>
+      <form id="saChangePwForm" class="form-grid" style="margin-top:12px;">
+        <div class="field full">
+          <label for="saCurPw">كلمة المرور الحالية *</label>
+          <div class="pw-wrap">
+            <input id="saCurPw" type="password" required placeholder="••••••" />
+            <button type="button" class="pw-toggle" data-target="saCurPw">👁</button>
+          </div>
+        </div>
+        <div class="field full">
+          <label for="saNewPw">كلمة المرور الجديدة *</label>
+          <div class="pw-wrap">
+            <input id="saNewPw" type="password" required minlength="6" placeholder="6 أحرف على الأقل" />
+            <button type="button" class="pw-toggle" data-target="saNewPw">👁</button>
+          </div>
+        </div>
+        <div class="field full">
+          <button type="submit" class="btn btn-primary btn-block">حفظ كلمة المرور الجديدة</button>
         </div>
       </form>
     </div>

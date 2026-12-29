@@ -493,10 +493,168 @@ async function tryConnectBackend() {
   }
 }
 
+let saOverview = null;
+let saFilter = "all";
+
+async function loadSuperAdminOverview() {
+  if (apiOnline && authState.token && currentRole === "super_admin") {
+    try {
+      const res = await fetch(`${API_BASE}/api/admin/stores/overview`, { headers: authHeaders() });
+      if (res.ok) {
+        saOverview = await res.json();
+        state.stores = saOverview.stores;
+      }
+    } catch {}
+  }
+  renderSuperAdmin();
+}
+
+function getComputedSaOverview() {
+  if (saOverview && Array.isArray(saOverview.stores)) return saOverview;
+  const stores = (state.stores || []).map((s) => {
+    const prods = state.products.filter((p) => Number(p.store_id || 1) === Number(s.id));
+    const ords = state.orders.filter((o) => Number(o.store_id || 1) === Number(s.id));
+    const completed = ords.filter((o) => ["delivered", "picked_up"].includes(o.status)).length;
+    const rev = ords.filter((o) => o.status !== "cancelled").reduce((sum, o) => sum + Number(o.total_amount || 0), 0);
+    return {
+      ...s,
+      owner_name: s.owner_name || "صاحب المتجر",
+      owner_email: s.owner_email || "-",
+      products_count: s.products_count ?? prods.length,
+      orders_count: s.orders_count ?? ords.length,
+      completed_orders_count: s.completed_orders_count ?? completed,
+      revenue: s.revenue ?? rev,
+    };
+  });
+  return {
+    summary: {
+      total_stores: stores.length,
+      approved_stores: stores.filter((s) => s.status === "approved").length,
+      pending_stores: stores.filter((s) => s.status === "pending").length,
+      rejected_stores: stores.filter((s) => s.status === "rejected").length,
+      total_products: stores.reduce((a, s) => a + s.products_count, 0),
+      total_orders: stores.reduce((a, s) => a + s.orders_count, 0),
+      total_completed_orders: stores.reduce((a, s) => a + s.completed_orders_count, 0),
+      total_revenue: stores.reduce((a, s) => a + Number(s.revenue || 0), 0),
+    },
+    stores,
+  };
+}
+
+function renderSuperAdmin() {
+  const kpiEl = document.getElementById("saKpiGrid");
+  const tbody = document.getElementById("saStoresTableBody");
+  if (!kpiEl || !tbody) return;
+
+  const data = getComputedSaOverview();
+  const sum = data.summary;
+  kpiEl.innerHTML = `
+    <div class="kpi-card"><span>🏪 إجمالي المتاجر</span><strong>${sum.total_stores}</strong></div>
+    <div class="kpi-card blue"><span>✅ متاجر معتمدة ونشطة</span><strong>${sum.approved_stores}</strong></div>
+    <div class="kpi-card pink"><span>⏳ طلبات بانتظار الموافقة</span><strong>${sum.pending_stores}</strong></div>
+    <div class="kpi-card"><span>🎁 إجمالي المنتجات بالمنصة</span><strong>${sum.total_products}</strong></div>
+    <div class="kpi-card pink"><span>💰 مبيعات المنصة (${sum.total_orders} طلب)</span><strong>${fmt(sum.total_revenue)}</strong></div>
+  `;
+
+  const statusMap = {
+    pending: { label: "بانتظار الموافقة", cls: "soon" },
+    approved: { label: "معتمد ونشط", cls: "active" },
+    rejected: { label: "مرفوض", cls: "soon" },
+  };
+  const filtered = data.stores.filter((s) => saFilter === "all" || s.status === saFilter);
+  tbody.innerHTML = filtered.length
+    ? filtered
+        .map((s) => {
+          const st = statusMap[s.status] || { label: s.status, cls: "soon" };
+          return `
+            <tr>
+              <td><div style="display:flex;align-items:center;gap:8px;"><span class="store-icon" style="width:38px;height:38px;font-size:20px;">${storeLogoHtml(s)}</span><div><strong>${s.name}</strong><br/><small style="color:var(--muted);">${s.owner_name || ""}</small></div></div></td>
+              <td>${s.city || "-"}<br/><small style="color:var(--muted);">${s.category || ""}</small></td>
+              <td><strong>${s.products_count}</strong></td>
+              <td><strong>${s.orders_count}</strong> <small style="color:var(--muted);">(${s.completed_orders_count} مكتمل)</small></td>
+              <td><strong style="color:var(--pink);">${fmt(s.revenue)}</strong></td>
+              <td><span class="zone-pill ${st.cls}">${st.label}</span></td>
+              <td>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <button class="btn btn-sm btn-outline" onclick="openSaStoreDetail(${s.id})">👁 التفاصيل</button>
+                  ${s.status === "pending" ? `<button class="btn btn-sm btn-primary" onclick="saUpdateStoreStatus(${s.id}, 'approved')">✓ موافقة</button>` : ""}
+                  ${s.whatsapp_number ? `<a class="btn btn-sm btn-whatsapp" href="${buildStoreOwnerWhatsAppUrl(s)}" target="_blank" rel="noopener">واتساب</a>` : ""}
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join("")
+    : `<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:24px;">لا توجد متاجر في هذا التصنيف حالياً.</td></tr>`;
+}
+
+window.openSaStoreDetail = function (storeId) {
+  const data = getComputedSaOverview();
+  const s = data.stores.find((x) => Number(x.id) === Number(storeId));
+  if (!s) return;
+  const statusMap = {
+    pending: { label: "بانتظار الموافقة", cls: "soon" },
+    approved: { label: "معتمد ونشط", cls: "active" },
+    rejected: { label: "مرفوض", cls: "soon" },
+  };
+  const st = statusMap[s.status] || { label: s.status, cls: "soon" };
+  const content = document.getElementById("saStoreDetailContent");
+  content.innerHTML = `
+    <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:12px;">
+      <div class="store-hero-logo" style="width:68px;height:68px;font-size:34px;background:var(--pink-soft);color:var(--dark);border-color:var(--border);">${storeLogoHtml(s)}</div>
+      <div>
+        <h2 style="margin:0 0 4px;">${s.name}</h2>
+        <span class="zone-pill ${st.cls}">${st.label}</span>
+        <span style="font-size:13px;color:var(--muted);margin-right:8px;">📍 ${s.city || "-"} · ${s.category || ""}</span>
+      </div>
+    </div>
+    <p style="color:var(--muted);font-size:14px;">${s.description || "لا يوجد وصف مضاف للمتجر."}</p>
+    <div class="sa-stats-grid">
+      <div class="sa-stat-box"><span>عدد المنتجات</span><strong>${s.products_count}</strong></div>
+      <div class="sa-stat-box"><span>إجمالي الطلبات</span><strong>${s.orders_count}</strong></div>
+      <div class="sa-stat-box"><span>الطلبات المباعة/المكتملة</span><strong>${s.completed_orders_count}</strong></div>
+      <div class="sa-stat-box"><span>إجمالي المبيعات</span><strong>${fmt(s.revenue)}</strong></div>
+    </div>
+    <div style="background:var(--blue-soft);border-radius:12px;padding:12px 14px;font-size:13px;margin-bottom:16px;">
+      <strong>بيانات صاحب المتجر:</strong>
+      <div>الاسم: ${s.owner_name || "-"}</div>
+      <div>البريد الإلكتروني: ${s.owner_email || "-"}</div>
+      <div>رقم الواتساب: ${s.whatsapp_number || "-"}</div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      ${s.status !== "approved" ? `<button class="btn btn-primary" onclick="saUpdateStoreStatus(${s.id}, 'approved');document.getElementById('saStoreDetailModal').classList.add('hidden');">✓ موافقة وتفعيل المتجر</button>` : ""}
+      ${s.status !== "rejected" ? `<button class="btn btn-outline" onclick="saUpdateStoreStatus(${s.id}, 'rejected');document.getElementById('saStoreDetailModal').classList.add('hidden');">✕ رفض المتجر</button>` : ""}
+      ${s.whatsapp_number ? `<a class="btn btn-whatsapp" href="${buildStoreOwnerWhatsAppUrl(s)}" target="_blank" rel="noopener">📲 إبلاغ صاحب المتجر واتساب</a>` : ""}
+      <button class="btn btn-danger" onclick="saDeleteStore(${s.id})">حذف المتجر</button>
+    </div>
+  `;
+  document.getElementById("saStoreDetailModal").classList.remove("hidden");
+};
+
+window.saUpdateStoreStatus = async function (storeId, status) {
+  await window.updateStoreStatus(storeId, status);
+  saOverview = null;
+  await loadSuperAdminOverview();
+};
+
+window.saDeleteStore = async function (storeId) {
+  await window.deleteStore(storeId);
+  document.getElementById("saStoreDetailModal").classList.add("hidden");
+  saOverview = null;
+  await loadSuperAdminOverview();
+};
+
 /* Navigation */
 function switchView(viewName) {
-  if (viewName === "admin" && !["admin", "staff", "super_admin"].includes(currentRole)) {
-    toast("لوحة التحكم مخصصة للمدير والموظفين فقط — يرجى تسجيل الدخول");
+  if (currentRole === "super_admin" && (viewName === "admin" || viewName === "store")) {
+    viewName = "superadmin";
+  }
+  if (viewName === "superadmin" && currentRole !== "super_admin") {
+    toast("هذه اللوحة مخصصة لمدير النظام (Super Admin) فقط");
+    return;
+  }
+  if (viewName === "admin" && !["admin", "staff"].includes(currentRole)) {
+    toast("لوحة التحكم مخصصة لأصحاب المتاجر والموظفين فقط — يرجى تسجيل الدخول");
     document.getElementById("authModal").classList.remove("hidden");
     return;
   }
@@ -505,6 +663,11 @@ function switchView(viewName) {
   const target = document.getElementById(`view-${viewName}`);
   if (target) target.classList.add("active");
   window.scrollTo({ top: 0, behavior: "smooth" });
+  if (viewName === "superadmin") {
+    unreadNewOrders = 0;
+    updateAdminNotifBadge();
+    loadSuperAdminOverview();
+  }
   if (viewName === "admin") {
     unreadNewOrders = 0;
     updateAdminNotifBadge();
@@ -1895,10 +2058,58 @@ function renderAll() {
 document.addEventListener("DOMContentLoaded", () => {
   updateAuthUI();
   renderAll();
-  if (authState.user && ["admin", "staff", "super_admin"].includes(authState.user.role)) {
+  if (authState.user?.role === "super_admin") {
+    switchView("superadmin");
+  } else if (authState.user && ["admin", "staff"].includes(authState.user.role)) {
     switchView("admin");
   }
   tryConnectBackend();
+
+  // Super Admin dedicated listeners
+  document.getElementById("saRefreshBtn")?.addEventListener("click", async () => {
+    await loadSuperAdminOverview();
+    toast("تم تحديث إحصائيات المنصة ✅");
+  });
+
+  document.getElementById("saChangePwBtn")?.addEventListener("click", () => {
+    document.getElementById("saPwModal").classList.remove("hidden");
+  });
+
+  document.querySelectorAll("#saFilterChips .chip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      saFilter = btn.dataset.safilter;
+      document.querySelectorAll("#saFilterChips .chip").forEach((c) => c.classList.remove("active"));
+      btn.classList.add("active");
+      renderSuperAdmin();
+    });
+  });
+
+  document.getElementById("saChangePwForm")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const current_password = document.getElementById("saCurPw").value;
+    const new_password = document.getElementById("saNewPw").value;
+    if (apiOnline && authState.token) {
+      try {
+        const res = await fetch(`${API_BASE}/api/auth/change-password`, {
+          method: "POST",
+          headers: authHeaders({ "Content-Type": "application/json" }),
+          body: JSON.stringify({ current_password, new_password }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          toast(data.detail || "تعذر تغيير كلمة المرور");
+          return;
+        }
+        e.target.reset();
+        document.getElementById("saPwModal").classList.add("hidden");
+        toast("تم تغيير كلمة مرور مدير النظام بنجاح! 🔐");
+        return;
+      } catch {}
+    }
+    e.target.reset();
+    document.getElementById("saPwModal").classList.add("hidden");
+    toast("تم تحديث كلمة المرور");
+  });
 
   // Password show/hide toggles
   document.querySelectorAll(".pw-toggle").forEach((btn) => {
@@ -2256,7 +2467,9 @@ document.addEventListener("DOMContentLoaded", () => {
         updateAuthUI();
         document.getElementById("authModal").classList.add("hidden");
         await tryConnectBackend();
-        if (["admin", "staff"].includes(data.user.role)) {
+        if (data.user.role === "super_admin") {
+          switchView("superadmin");
+        } else if (["admin", "staff"].includes(data.user.role)) {
           switchView("admin");
         }
         toast(`أهلاً بك يا ${data.user.full_name} 👋`);
@@ -2277,7 +2490,9 @@ document.addEventListener("DOMContentLoaded", () => {
     updateAuthUI();
     renderAdmin();
     document.getElementById("authModal").classList.add("hidden");
-    if (["admin", "staff", "super_admin"].includes(authState.user.role)) {
+    if (authState.user.role === "super_admin") {
+      switchView("superadmin");
+    } else if (["admin", "staff"].includes(authState.user.role)) {
       switchView("admin");
     }
     toast(`تم الدخول في وضع العرض المحلي بصلاحية ${authState.user.role}`);

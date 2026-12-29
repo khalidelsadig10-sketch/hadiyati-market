@@ -424,6 +424,68 @@ def list_all_stores(
     return db.query(models.Store).order_by(models.Store.created_at.desc()).all()
 
 
+@app.get("/api/admin/stores/overview")
+def stores_overview(
+    db: Session = Depends(get_db),
+    _: models.User = Depends(auth.require_roles("super_admin")),
+):
+    stores = db.query(models.Store).order_by(models.Store.created_at.desc()).all()
+    items = []
+    total_orders = 0
+    total_completed = 0
+    total_revenue = 0.0
+    total_products = 0
+
+    for s in stores:
+        owner = db.query(models.User).filter(models.User.id == s.owner_user_id).first() if s.owner_user_id else None
+        prods_count = db.query(models.Product).filter(models.Product.store_id == s.id).count()
+        ords = db.query(models.Order).filter(models.Order.store_id == s.id).all()
+        ords_count = len(ords)
+        completed_count = sum(1 for o in ords if o.status in ("delivered", "picked_up"))
+        revenue = sum(float(o.total_amount or 0) for o in ords if o.status != "cancelled")
+
+        total_products += prods_count
+        total_orders += ords_count
+        total_completed += completed_count
+        total_revenue += revenue
+
+        items.append(
+            {
+                "id": s.id,
+                "name": s.name,
+                "slug": s.slug,
+                "description": s.description or "",
+                "category": s.category or "هدايا ومنوعات",
+                "city": s.city or "",
+                "whatsapp_number": s.whatsapp_number,
+                "logo_url": s.logo_url,
+                "logo_emoji": s.logo_emoji or "🏪",
+                "status": s.status,
+                "created_at": s.created_at.isoformat() if s.created_at else None,
+                "owner_name": owner.full_name if owner else "غير محدد",
+                "owner_email": owner.email if owner else "-",
+                "products_count": prods_count,
+                "orders_count": ords_count,
+                "completed_orders_count": completed_count,
+                "revenue": revenue,
+            }
+        )
+
+    return {
+        "summary": {
+            "total_stores": len(stores),
+            "approved_stores": sum(1 for s in stores if s.status == "approved"),
+            "pending_stores": sum(1 for s in stores if s.status == "pending"),
+            "rejected_stores": sum(1 for s in stores if s.status == "rejected"),
+            "total_products": total_products,
+            "total_orders": total_orders,
+            "total_completed_orders": total_completed,
+            "total_revenue": total_revenue,
+        },
+        "stores": items,
+    }
+
+
 @app.post("/api/stores/upload-logo")
 def upload_store_logo(payload: schemas.ImageUploadPayload, request: Request):
     check_rate_limit(request, "upload_logo", max_requests=10, window_seconds=60)
