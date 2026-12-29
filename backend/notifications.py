@@ -111,3 +111,29 @@ def notify_owner_store_status(owner_email: str, store_name: str, status: str):
     else:
         return
     _run_async(_send_email_sync, owner_email, subject, body)
+
+
+def notify_store_owner_new_order(
+    owner_email: str,
+    store_name: str,
+    order_number: str,
+    customer_name: str,
+    customer_phone: str,
+    fulfillment_type: str,
+    total_amount: float,
+):
+    if not owner_email:
+        return
+    method_label = "توصيل إلى العنوان" if fulfillment_type == "delivery" else "استلام من المتجر"
+    subject = f"🔔 طلب جديد ({order_number}) في متجر {store_name}"
+    body = (
+        f"مرحباً،\n\n"
+        f"وصل طلب جديد لمتجرك \"{store_name}\" عبر منصة هَديّتي:\n"
+        f"• رقم الطلب: {order_number}\n"
+        f"• العميل: {customer_name}\n"
+        f"• رقم الهاتف: {customer_phone}\n"
+        f"• طريقة الاستلام: {method_label}\n"
+        f"• الإجمالي: {total_amount:,.0f} ج.س\n\n"
+        f"افتح لوحة تحكم متجرك لتأكيد الطلب وتجهيزه."
+    )
+    _run_async(_send_email_sync, owner_email, subject, body)

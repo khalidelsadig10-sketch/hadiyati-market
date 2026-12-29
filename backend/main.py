@@ -257,7 +257,8 @@ def root():
 
 # ==================== AUTH ====================
 @app.post("/api/auth/register", response_model=schemas.TokenOut, status_code=201)
-def register_user(payload: schemas.UserRegister, db: Session = Depends(get_db)):
+def register_user(payload: schemas.UserRegister, request: Request, db: Session = Depends(get_db)):
+    check_rate_limit(request, "register", max_requests=10, window_seconds=60)
     email = payload.email.strip().lower()
     if db.query(models.User).filter(models.User.email == email).first():
         raise HTTPException(status_code=400, detail="البريد الإلكتروني مسجل مسبقاً")
@@ -276,7 +277,8 @@ def register_user(payload: schemas.UserRegister, db: Session = Depends(get_db)):
 
 
 @app.post("/api/auth/login", response_model=schemas.TokenOut)
-def login_user(payload: schemas.UserLogin, db: Session = Depends(get_db)):
+def login_user(payload: schemas.UserLogin, request: Request, db: Session = Depends(get_db)):
+    check_rate_limit(request, "login", max_requests=12, window_seconds=60)
     email = payload.email.strip().lower()
     user = db.query(models.User).filter(models.User.email == email, models.User.is_active == True).first()
     if not user or not auth.verify_password(payload.password, user.password_hash):
@@ -509,7 +511,8 @@ def upload_store_logo(payload: schemas.ImageUploadPayload, request: Request):
 
 
 @app.post("/api/stores/request", response_model=schemas.StoreOut, status_code=201)
-def request_new_store(payload: schemas.StoreRequestCreate, db: Session = Depends(get_db)):
+def request_new_store(payload: schemas.StoreRequestCreate, request: Request, db: Session = Depends(get_db)):
+    check_rate_limit(request, "store_request", max_requests=5, window_seconds=60)
     email = payload.owner_email.strip().lower()
     if db.query(models.User).filter(models.User.email == email).first():
         raise HTTPException(status_code=400, detail="البريد الإلكتروني مسجل مسبقاً")
@@ -628,10 +631,10 @@ def list_delivery_zones(
 def create_delivery_zone(
     payload: schemas.DeliveryZoneCreate,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
+    current_user: models.User = Depends(auth.require_permission("settings")),
 ):
     name = payload.name.strip()
-    store_id = current_user.store_id if current_user.role == "admin" else None
+    store_id = None if current_user.role == "super_admin" else current_user.store_id
     if db.query(models.DeliveryZone).filter(models.DeliveryZone.name == name, models.DeliveryZone.store_id == store_id).first():
         raise HTTPException(status_code=400, detail="هذه المنطقة موجودة مسبقاً")
     zone = models.DeliveryZone(store_id=store_id, name=name, fee=payload.fee, is_active=payload.is_active)
@@ -646,12 +649,12 @@ def update_delivery_zone(
     zone_id: int,
     payload: schemas.DeliveryZoneCreate,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
+    current_user: models.User = Depends(auth.require_permission("settings")),
 ):
     zone = db.query(models.DeliveryZone).filter(models.DeliveryZone.id == zone_id).first()
     if not zone:
         raise HTTPException(status_code=404, detail="المنطقة غير موجودة")
-    if current_user.role == "admin" and current_user.store_id and zone.store_id not in (None, current_user.store_id):
+    if current_user.role != "super_admin" and zone.store_id != current_user.store_id:
         raise HTTPException(status_code=403, detail="لا يمكنك تعديل منطقة تخص متجراً آخر")
     zone.name = payload.name.strip()
     zone.fee = payload.fee
@@ -665,12 +668,12 @@ def update_delivery_zone(
 def delete_delivery_zone(
     zone_id: int,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
+    current_user: models.User = Depends(auth.require_permission("settings")),
 ):
     zone = db.query(models.DeliveryZone).filter(models.DeliveryZone.id == zone_id).first()
     if not zone:
         raise HTTPException(status_code=404, detail="المنطقة غير موجودة")
-    if current_user.role == "admin" and current_user.store_id and zone.store_id not in (None, current_user.store_id):
+    if current_user.role != "super_admin" and zone.store_id != current_user.store_id:
         raise HTTPException(status_code=403, detail="لا يمكنك حذف منطقة تخص متجراً آخر")
     db.delete(zone)
     db.commit()
@@ -693,10 +696,10 @@ def list_gift_wraps(
 def create_gift_wrap(
     payload: schemas.GiftWrapCreate,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
+    current_user: models.User = Depends(auth.require_permission("settings")),
 ):
     name = payload.name.strip()
-    store_id = current_user.store_id if current_user.role == "admin" else None
+    store_id = None if current_user.role == "super_admin" else current_user.store_id
     if db.query(models.GiftWrapOption).filter(models.GiftWrapOption.name == name, models.GiftWrapOption.store_id == store_id).first():
         raise HTTPException(status_code=400, detail="هذا النوع من التغليف موجود مسبقاً")
     wrap = models.GiftWrapOption(store_id=store_id, name=name, fee=payload.fee, is_active=True)
@@ -710,12 +713,12 @@ def create_gift_wrap(
 def delete_gift_wrap(
     wrap_id: int,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
+    current_user: models.User = Depends(auth.require_permission("settings")),
 ):
     wrap = db.query(models.GiftWrapOption).filter(models.GiftWrapOption.id == wrap_id).first()
     if not wrap:
         raise HTTPException(status_code=404, detail="نوع التغليف غير موجود")
-    if current_user.role == "admin" and current_user.store_id and wrap.store_id not in (None, current_user.store_id):
+    if current_user.role != "super_admin" and wrap.store_id != current_user.store_id:
         raise HTTPException(status_code=403, detail="لا يمكنك حذف تغليف يخص متجراً آخر")
     db.delete(wrap)
     db.commit()
@@ -746,7 +749,7 @@ def list_products(
 @app.post("/api/products/upload-image")
 def upload_product_image(
     payload: schemas.ImageUploadPayload,
-    _: models.User = Depends(auth.require_roles("admin", "super_admin")),
+    _: models.User = Depends(auth.require_permission("products")),
 ):
     ext = os.path.splitext(payload.filename or "")[1].lower()
     if ext not in ALLOWED_IMAGE_EXTS:
@@ -770,10 +773,10 @@ def upload_product_image(
 def create_product(
     payload: schemas.ProductCreate,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
+    current_user: models.User = Depends(auth.require_permission("products")),
 ):
     data = payload.model_dump()
-    if current_user.role == "admin" and current_user.store_id:
+    if current_user.role != "super_admin":
         data["store_id"] = current_user.store_id
     product = models.Product(**data)
     db.add(product)
@@ -787,14 +790,17 @@ def update_product(
     product_id: int,
     payload: schemas.ProductUpdate,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
+    current_user: models.User = Depends(auth.require_permission("products")),
 ):
     product = db.query(models.Product).filter(models.Product.id == product_id).first()
     if not product:
         raise HTTPException(status_code=404, detail="المنتج غير موجود")
-    if current_user.role == "admin" and current_user.store_id and product.store_id not in (None, current_user.store_id):
+    if current_user.role != "super_admin" and product.store_id != current_user.store_id:
         raise HTTPException(status_code=403, detail="لا يمكنك تعديل منتج يخص متجراً آخر")
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    updates = payload.model_dump(exclude_unset=True)
+    if current_user.role != "super_admin":
+        updates.pop("store_id", None)
+    for key, value in updates.items():
         setattr(product, key, value)
     db.commit()
     db.refresh(product)
@@ -805,12 +811,12 @@ def update_product(
 def delete_product(
     product_id: int,
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(auth.require_roles("admin", "super_admin")),
+    current_user: models.User = Depends(auth.require_permission("products")),
 ):
     product = db.query(models.Product).filter(models.Product.id == product_id).first()
     if not product:
         raise HTTPException(status_code=404, detail="المنتج غير موجود")
-    if current_user.role == "admin" and current_user.store_id and product.store_id not in (None, current_user.store_id):
+    if current_user.role != "super_admin" and product.store_id != current_user.store_id:
         raise HTTPException(status_code=403, detail="لا يمكنك حذف منتج يخص متجراً آخر")
     db.delete(product)
     db.commit()
@@ -821,10 +827,10 @@ def delete_product(
 def list_orders(
     status: Optional[str] = Query(default=None),
     db: Session = Depends(get_db),
-    current_user: models.User = Depends(auth.require_roles("admin", "staff", "super_admin")),
+    current_user: models.User = Depends(auth.require_permission("orders")),
 ):
     q = db.query(models.Order)
-    if current_user.role in ("admin", "staff") and current_user.store_id:
+    if current_user.role != "super_admin":
         q = q.filter(models.Order.store_id == current_user.store_id)
     if status:
         q = q.filter(models.Order.status == status)
@@ -851,11 +857,16 @@ def create_order(
     subtotal = 0.0
     wrap_fee = 0.0
     order_items = []
+    store_ids = set()
 
     for item in payload.items:
         product = db.query(models.Product).filter(models.Product.id == item.product_id).first()
         if not product:
             raise HTTPException(status_code=404, detail=f"المنتج رقم {item.product_id} غير موجود")
+        if product.store_id is not None:
+            store_ids.add(product.store_id)
+        if len(store_ids) > 1:
+            raise HTTPException(status_code=400, detail="لا يمكن جمع منتجات من متاجر مختلفة في طلب واحد")
         if product.stock_qty < item.quantity:
             raise HTTPException(status_code=400, detail=f"الكمية المتوفرة من {product.name} غير كافية")
 
@@ -894,11 +905,7 @@ def create_order(
     total = subtotal + wrap_fee + delivery_fee
     order_number = f"HL-{random.randint(10000, 99999)}"
 
-    inferred_store_id = payload.store_id
-    if not inferred_store_id and order_items and order_items[0].product_id:
-        first_prod = db.query(models.Product).filter(models.Product.id == order_items[0].product_id).first()
-        if first_prod:
-            inferred_store_id = first_prod.store_id
+    inferred_store_id = next(iter(store_ids), None) or payload.store_id
 
     order = models.Order(
         order_number=order_number,
@@ -922,6 +929,21 @@ def create_order(
     db.add(order)
     db.commit()
     db.refresh(order)
+
+    if inferred_store_id:
+        store = db.query(models.Store).filter(models.Store.id == inferred_store_id).first()
+        if store and store.owner_user_id:
+            owner = db.query(models.User).filter(models.User.id == store.owner_user_id).first()
+            if owner and owner.email:
+                notifications.notify_store_owner_new_order(
+                    owner_email=owner.email,
+                    store_name=store.name,
+                    order_number=order.order_number,
+                    customer_name=order.customer_name,
+                    customer_phone=order.customer_phone,
+                    fulfillment_type=order.fulfillment_type,
+                    total_amount=float(order.total_amount),
+                )
     return order
 
 
@@ -930,11 +952,13 @@ def update_order_status(
     order_id: int,
     payload: schemas.OrderStatusUpdate,
     db: Session = Depends(get_db),
-    _: models.User = Depends(auth.require_roles("admin", "staff", "super_admin")),
+    current_user: models.User = Depends(auth.require_permission("orders")),
 ):
     order = db.query(models.Order).filter(models.Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="الطلب غير موجود")
+    if current_user.role != "super_admin" and order.store_id != current_user.store_id:
+        raise HTTPException(status_code=403, detail="لا يمكنك تعديل طلب يخص متجراً آخر")
     order.status = payload.status
     db.add(
         models.OrderStatusHistory(
@@ -951,10 +975,15 @@ def update_order_status(
 @app.get("/api/dashboard/stats", response_model=schemas.DashboardStats)
 def dashboard_stats(
     db: Session = Depends(get_db),
-    _: models.User = Depends(auth.require_roles("admin", "staff", "super_admin")),
+    current_user: models.User = Depends(auth.require_permission("reports")),
 ):
-    products = db.query(models.Product).all()
-    orders = db.query(models.Order).all()
+    pq = db.query(models.Product)
+    oq = db.query(models.Order)
+    if current_user.role != "super_admin":
+        pq = pq.filter(models.Product.store_id == current_user.store_id)
+        oq = oq.filter(models.Order.store_id == current_user.store_id)
+    products = pq.all()
+    orders = oq.all()
     return schemas.DashboardStats(
         total_products=len(products),
         low_stock_products=sum(1 for p in products if p.stock_qty <= 5),

@@ -99,3 +99,24 @@ def require_roles(*allowed_roles: str):
         return user
 
     return _dep
+
+
+def has_permission(user: models.User, perm: str) -> bool:
+    if user.role in ("super_admin", "admin"):
+        return True
+    if user.role != "staff":
+        return False
+    try:
+        perms = json.loads(user.permissions_json or '["orders"]')
+        return isinstance(perms, list) and perm in perms
+    except Exception:
+        return perm == "orders"
+
+
+def require_permission(perm: str):
+    def _dep(user: models.User = Depends(get_current_user)) -> models.User:
+        if not has_permission(user, perm):
+            raise HTTPException(status_code=403, detail="ليس لديك صلاحية لتنفيذ هذا الإجراء")
+        return user
+
+    return _dep
