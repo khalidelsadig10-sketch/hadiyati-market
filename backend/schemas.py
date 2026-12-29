@@ -226,6 +226,7 @@ class StoreRequestCreate(BaseModel):
     city: str = "الخرطوم"
     whatsapp_number: Optional[str] = None
     description: str = ""
+    logo_url: Optional[str] = None
     logo_emoji: str = "🏪"
     owner_name: str = Field(..., min_length=2, max_length=120)
     owner_email: str = Field(..., min_length=5, max_length=160)
@@ -242,6 +243,7 @@ class StoreUpdate(BaseModel):
     city: Optional[str] = None
     whatsapp_number: Optional[str] = None
     description: Optional[str] = None
+    logo_url: Optional[str] = None
     logo_emoji: Optional[str] = None
 
 
@@ -253,6 +255,7 @@ class StoreOut(BaseModel):
     category: str = "هدايا ومنوعات"
     city: str = "الخرطوم"
     whatsapp_number: Optional[str] = None
+    logo_url: Optional[str] = None
     logo_emoji: str = "🏪"
     owner_user_id: Optional[int] = None
     status: str

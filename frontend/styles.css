@@ -1288,6 +1288,22 @@ body {
 
 .store-card .store-icon {
   font-size: 32px;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: var(--pink-soft);
+}
+
+.store-card .store-icon img,
+.store-hero-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .store-card strong {

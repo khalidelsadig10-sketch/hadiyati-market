@@ -396,8 +396,12 @@
                 <input id="editStoreName" type="text" required />
               </div>
               <div class="field">
-                <label for="editStoreEmoji">شعار / أيقونة المتجر</label>
-                <input id="editStoreEmoji" type="text" value="🎁" />
+                <label for="editStoreLogoFile">شعار / صورة المتجر</label>
+                <input id="editStoreLogoFile" type="file" accept="image/*" />
+                <div id="editStoreLogoPreviewWrap" class="img-preview-wrap hidden">
+                  <img id="editStoreLogoPreview" src="" alt="معاينة شعار المتجر" />
+                  <button type="button" id="clearEditStoreLogoBtn" class="btn btn-sm btn-danger">إزالة</button>
+                </div>
               </div>
               <div class="field">
                 <label for="editStoreCategory">التصنيف</label>
@@ -575,7 +579,7 @@
         </div>
         <div class="field full demo-hint">
           <strong>حسابات تجريبية:</strong>
-          <div>مدير المنصة: <code>superadmin@hadiyati.com</code> / <code>super123</code></div>
+          <div>مدير المنصة: <code>khalidelsadig10@gmail.com</code> (بكلمة المرور في <code>.env</code>)</div>
           <div>صاحب متجر Hola Gifts: <code>admin@holagifts.com</code> / <code>admin123</code></div>
           <div>موظف المتجر: <code>staff@holagifts.com</code> / <code>staff123</code></div>
         </div>
@@ -625,8 +629,12 @@
           <input id="reqStoreName" type="text" required placeholder="مثال: لمسة ورد للهدايا" />
         </div>
         <div class="field">
-          <label for="reqStoreEmoji">شعار / أيقونة المتجر</label>
-          <input id="reqStoreEmoji" type="text" value="🏪" />
+          <label for="reqStoreLogoFile">شعار / صورة المتجر (لوقو)</label>
+          <input id="reqStoreLogoFile" type="file" accept="image/*" />
+          <div id="reqStoreLogoPreviewWrap" class="img-preview-wrap hidden">
+            <img id="reqStoreLogoPreview" src="" alt="معاينة شعار المتجر" />
+            <button type="button" id="clearReqStoreLogoBtn" class="btn btn-sm btn-danger">إزالة</button>
+          </div>
         </div>
         <div class="field">
           <label for="reqStoreCategory">تصنيف المتجر</label>

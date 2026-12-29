@@ -66,18 +66,25 @@ app.add_middleware(
 def seed_database():
     db = SessionLocal()
     try:
-        # Ensure Super Admin exists
-        if not db.query(models.User).filter(models.User.email == "superadmin@hadiyati.com").first():
+        # Ensure Super Admin exists (configured via .env)
+        sa_email = os.getenv("SUPERADMIN_EMAIL", "khalidelsadig10@gmail.com").strip().lower()
+        sa_password = os.getenv("SUPERADMIN_PASSWORD", "super123")
+        sa_phone = os.getenv("SUPERADMIN_PHONE", "249965317736").strip()
+        sa_user = db.query(models.User).filter(models.User.email == sa_email).first()
+        if not sa_user:
             db.add(
                 models.User(
                     full_name="مدير منصة هَديّتي",
-                    email="superadmin@hadiyati.com",
-                    phone="0910000000",
-                    password_hash=auth.hash_password("super123"),
+                    email=sa_email,
+                    phone=sa_phone,
+                    password_hash=auth.hash_password(sa_password),
                     role="super_admin",
                     is_active=True,
                 )
             )
+            db.commit()
+        elif sa_user.role != "super_admin":
+            sa_user.role = "super_admin"
             db.commit()
 
         # Ensure default approved store (Hola Gifts) exists
@@ -417,6 +424,27 @@ def list_all_stores(
     return db.query(models.Store).order_by(models.Store.created_at.desc()).all()
 
 
+@app.post("/api/stores/upload-logo")
+def upload_store_logo(payload: schemas.ImageUploadPayload, request: Request):
+    check_rate_limit(request, "upload_logo", max_requests=10, window_seconds=60)
+    ext = os.path.splitext(payload.filename or "")[1].lower()
+    if ext not in ALLOWED_IMAGE_EXTS:
+        ext = ".png"
+    if "," not in payload.data_url:
+        raise HTTPException(status_code=400, detail="صيغة الصورة غير صالحة")
+    _, b64_data = payload.data_url.split(",", 1)
+    try:
+        raw_bytes = base64.b64decode(b64_data)
+    except Exception:
+        raise HTTPException(status_code=400, detail="تعذر قراءة بيانات الصورة")
+    if len(raw_bytes) > 5 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="حجم الشعار يجب أن لا يتجاوز 5 ميجابايت")
+    filename = f"logo_{uuid.uuid4().hex}{ext}"
+    with open(os.path.join(UPLOADS_DIR, filename), "wb") as f:
+        f.write(raw_bytes)
+    return {"logo_url": f"/uploads/{filename}"}
+
+
 @app.post("/api/stores/request", response_model=schemas.StoreOut, status_code=201)
 def request_new_store(payload: schemas.StoreRequestCreate, db: Session = Depends(get_db)):
     email = payload.owner_email.strip().lower()
@@ -433,6 +461,7 @@ def request_new_store(payload: schemas.StoreRequestCreate, db: Session = Depends
         category=payload.category.strip(),
         city=payload.city.strip(),
         whatsapp_number=payload.whatsapp_number.strip() if payload.whatsapp_number else None,
+        logo_url=payload.logo_url,
         logo_emoji=payload.logo_emoji.strip() or "🏪",
         status="pending",
     )

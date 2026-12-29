@@ -24,6 +24,7 @@ class Store(Base):
     category = Column(String(80), default="هدايا ومنوعات")
     city = Column(String(80), default="الخرطوم")
     whatsapp_number = Column(String(30), nullable=True)
+    logo_url = Column(String(500), nullable=True)
     logo_emoji = Column(String(16), default="🏪")
     owner_user_id = Column(Integer, nullable=True)
     status = Column(String(20), nullable=False, default="pending")  # pending | approved | rejected

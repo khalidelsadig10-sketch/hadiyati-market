@@ -521,6 +521,18 @@ const PRODUCT_IMAGES = {
   "طقم ساعة وإسوارة هدايا": "images/watch-set.svg",
 };
 
+let pendingReqLogo = null; // { dataUrl, filename }
+let pendingEditLogo = null; // { dataUrl, filename }
+let pendingEditLogoRemoved = false;
+
+function storeLogoHtml(store, imgClass = "") {
+  const url = resolveImageUrl(store?.logo_url);
+  if (url) {
+    return `<img src="${url}" alt="${store?.name || "متجر"}" class="${imgClass}" />`;
+  }
+  return `${store?.logo_emoji || "🏪"}`;
+}
+
 function renderStoresStrip() {
   const wrap = document.getElementById("storesStrip");
   if (!wrap) return;
@@ -534,7 +546,7 @@ function renderStoresStrip() {
     .map(
       (s) => `
       <div class="store-card ${String(selectedStoreId) === String(s.id) ? "active" : ""}" onclick="selectStore(${s.id})">
-        <span class="store-icon">${s.logo_emoji || "🏪"}</span>
+        <span class="store-icon">${storeLogoHtml(s)}</span>
         <div><strong>${s.name}</strong><span>${s.city || ""} · ${s.category || "هدايا"}</span></div>
       </div>`
     )
@@ -614,7 +626,7 @@ function renderStoreDetailPage(storeId) {
         </button>
         <div class="store-hero-inner">
           <div class="store-hero-main">
-            <div class="store-hero-logo">${store.logo_emoji || "🏪"}</div>
+            <div class="store-hero-logo" style="overflow:hidden;">${storeLogoHtml(store)}</div>
             <div>
               <h1>${store.name}</h1>
               <p>${store.description || "متجر معتمد داخل منصة هَديّتي للطلبات والتغليف الخاص."}</p>
@@ -1438,7 +1450,7 @@ function renderAdmin() {
             <div class="setting-item" style="flex-direction:column;align-items:stretch;">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
                 <div>
-                  <strong>${s.logo_emoji || "🏪"} ${s.name}</strong>
+                  <strong>${storeLogoHtml(s, "table-thumb")} ${s.name}</strong>
                   <span>${s.city || ""} · ${s.category || ""} · ${s.whatsapp_number || ""}</span>
                 </div>
                 <span class="zone-pill ${st.cls}">${st.label}</span>
@@ -1513,12 +1525,27 @@ function populateStoreSettingsForm() {
   card.classList.toggle("hidden", !canEditStore);
   const store = getEditableStore();
   if (!store) return;
+  pendingEditLogo = null;
+  pendingEditLogoRemoved = false;
   document.getElementById("editStoreName").value = store.name || "";
-  document.getElementById("editStoreEmoji").value = store.logo_emoji || "🎁";
   document.getElementById("editStoreCategory").value = store.category || "";
   document.getElementById("editStoreCity").value = store.city || "";
   document.getElementById("editStoreWhatsapp").value = store.whatsapp_number || "";
   document.getElementById("editStoreDesc").value = store.description || "";
+  const fileEl = document.getElementById("editStoreLogoFile");
+  if (fileEl) fileEl.value = "";
+  const wrap = document.getElementById("editStoreLogoPreviewWrap");
+  const img = document.getElementById("editStoreLogoPreview");
+  if (wrap && img) {
+    const resolved = resolveImageUrl(store.logo_url);
+    if (resolved) {
+      img.src = resolved;
+      wrap.classList.remove("hidden");
+    } else {
+      img.src = "";
+      wrap.classList.add("hidden");
+    }
+  }
 }
 
 window.toggleDeliveryZone = async function (id) {
@@ -1877,13 +1904,59 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // Edit store info form
+  document.getElementById("editStoreLogoFile")?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingEditLogo = { dataUrl: reader.result, filename: file.name };
+      pendingEditLogoRemoved = false;
+      const img = document.getElementById("editStoreLogoPreview");
+      const wrap = document.getElementById("editStoreLogoPreviewWrap");
+      if (img && wrap) {
+        img.src = reader.result;
+        wrap.classList.remove("hidden");
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById("clearEditStoreLogoBtn")?.addEventListener("click", () => {
+    pendingEditLogo = null;
+    pendingEditLogoRemoved = true;
+    document.getElementById("editStoreLogoFile").value = "";
+    document.getElementById("editStoreLogoPreviewWrap")?.classList.add("hidden");
+  });
+
   document.getElementById("editStoreForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
     const store = getEditableStore();
     if (!store) return;
+    let logo_url = pendingEditLogoRemoved ? null : store.logo_url || null;
+    if (pendingEditLogo) {
+      if (apiOnline) {
+        try {
+          const upRes = await fetch(`${API_BASE}/api/stores/upload-logo`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename: pendingEditLogo.filename, data_url: pendingEditLogo.dataUrl }),
+          });
+          if (upRes.ok) {
+            const upData = await upRes.json();
+            logo_url = upData.logo_url;
+          } else {
+            logo_url = pendingEditLogo.dataUrl;
+          }
+        } catch {
+          logo_url = pendingEditLogo.dataUrl;
+        }
+      } else {
+        logo_url = pendingEditLogo.dataUrl;
+      }
+    }
     const payload = {
       name: document.getElementById("editStoreName").value.trim(),
-      logo_emoji: document.getElementById("editStoreEmoji").value.trim() || "🏪",
+      logo_url,
       category: document.getElementById("editStoreCategory").value.trim(),
       city: document.getElementById("editStoreCity").value.trim(),
       whatsapp_number: document.getElementById("editStoreWhatsapp").value.trim(),
@@ -1904,6 +1977,8 @@ document.addEventListener("DOMContentLoaded", () => {
       } catch {}
     }
     Object.assign(store, payload);
+    pendingEditLogo = null;
+    pendingEditLogoRemoved = false;
     saveState();
     renderAll();
     toast("تم حفظ تعديلات المتجر بنجاح! ✅");
@@ -1931,11 +2006,56 @@ document.addEventListener("DOMContentLoaded", () => {
     }
   });
 
+  document.getElementById("reqStoreLogoFile")?.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      pendingReqLogo = { dataUrl: reader.result, filename: file.name };
+      const img = document.getElementById("reqStoreLogoPreview");
+      const wrap = document.getElementById("reqStoreLogoPreviewWrap");
+      if (img && wrap) {
+        img.src = reader.result;
+        wrap.classList.remove("hidden");
+      }
+    };
+    reader.readAsDataURL(file);
+  });
+
+  document.getElementById("clearReqStoreLogoBtn")?.addEventListener("click", () => {
+    pendingReqLogo = null;
+    document.getElementById("reqStoreLogoFile").value = "";
+    document.getElementById("reqStoreLogoPreviewWrap")?.classList.add("hidden");
+  });
+
   document.getElementById("storeRequestForm")?.addEventListener("submit", async (e) => {
     e.preventDefault();
+    let logo_url = null;
+    if (pendingReqLogo) {
+      if (apiOnline) {
+        try {
+          const upRes = await fetch(`${API_BASE}/api/stores/upload-logo`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ filename: pendingReqLogo.filename, data_url: pendingReqLogo.dataUrl }),
+          });
+          if (upRes.ok) {
+            const upData = await upRes.json();
+            logo_url = upData.logo_url;
+          } else {
+            logo_url = pendingReqLogo.dataUrl;
+          }
+        } catch {
+          logo_url = pendingReqLogo.dataUrl;
+        }
+      } else {
+        logo_url = pendingReqLogo.dataUrl;
+      }
+    }
     const payload = {
       store_name: document.getElementById("reqStoreName").value.trim(),
-      logo_emoji: document.getElementById("reqStoreEmoji").value.trim() || "🏪",
+      logo_url,
+      logo_emoji: "🏪",
       category: document.getElementById("reqStoreCategory").value.trim() || "هدايا ومنوعات",
       city: document.getElementById("reqStoreCity").value.trim(),
       whatsapp_number: document.getElementById("reqStoreWhatsapp").value.trim(),
@@ -1964,6 +2084,7 @@ document.addEventListener("DOMContentLoaded", () => {
       created || {
         id: Date.now(),
         name: payload.store_name,
+        logo_url: payload.logo_url,
         logo_emoji: payload.logo_emoji,
         category: payload.category,
         city: payload.city,
@@ -1971,11 +2092,19 @@ document.addEventListener("DOMContentLoaded", () => {
         status: "pending",
       }
     );
+    pendingReqLogo = null;
+    document.getElementById("reqStoreLogoPreviewWrap")?.classList.add("hidden");
     saveState();
     e.target.reset();
     document.getElementById("storeRequestModal").classList.add("hidden");
     toast("تم إرسال طلب إضافة متجرك بنجاح! بانتظار موافقة مدير المنصة ⏳");
     renderAll();
+
+    // Offer instant WhatsApp notification to platform Super Admin
+    const waMsg = `مرحباً مدير منصة هَديّتي 🎁\nطلب إضافة متجر جديد:\n• المتجر: ${payload.store_name}\n• التصنيف: ${payload.category}\n• المدينة: ${payload.city}\n• صاحب المتجر: ${payload.owner_name}\n• البريد: ${payload.owner_email}\n• الواتساب: ${payload.whatsapp_number}`;
+    if (confirm("تم تسجيل طلب متجرك!\nهل تريد إرسال إشعار فوري لمدير المنصة عبر واتساب لتسريع الموافقة؟")) {
+      window.open(`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(waMsg)}`, "_blank", "noopener");
+    }
   });
 
   document.getElementById("refreshOrdersBtn")?.addEventListener("click", async () => {
