@@ -447,11 +447,13 @@ async function tryConnectBackend() {
       fetch(`${API_BASE}/api/delivery-zones`).then((r) => r.json()),
       fetch(`${API_BASE}/api/gift-wraps`).then((r) => r.json()),
     ]);
-    if (Array.isArray(stores) && stores.length) state.stores = stores;
-    if (Array.isArray(cats) && cats.length) state.categories = cats;
-    if (Array.isArray(prods) && prods.length) state.products = prods;
-    if (Array.isArray(zones) && zones.length) state.deliveryZones = zones;
-    if (Array.isArray(wraps) && wraps.length) state.giftWraps = wraps;
+    // Sync strictly with live MySQL data (clear any stale offline demo rows)
+    if (Array.isArray(stores)) state.stores = stores;
+    if (Array.isArray(cats)) state.categories = cats;
+    if (Array.isArray(prods)) state.products = prods;
+    if (Array.isArray(zones)) state.deliveryZones = zones;
+    if (Array.isArray(wraps)) state.giftWraps = wraps;
+    state.orders = [];
 
     if (authState.token && currentRole === "super_admin") {
       const allStoresRes = await fetch(`${API_BASE}/api/admin/stores`, { headers: authHeaders() });
@@ -466,6 +468,7 @@ async function tryConnectBackend() {
       }
       startOrderPolling();
     }
+    saveState();
     renderAll();
   } catch {
     apiOnline = false;
