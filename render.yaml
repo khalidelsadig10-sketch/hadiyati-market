@@ -1,0 +1,31 @@
+# Render Blueprint — 100% Free FastAPI Backend (no credit card required)
+services:
+  - type: web
+    name: hadiyati-api
+    runtime: python
+    rootDir: backend
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ALLOWED_ORIGINS
+        value: "*"
+      - key: SUPERADMIN_EMAIL
+        value: khalidelsadig10@gmail.com
+      - key: SUPERADMIN_PHONE
+        value: "249964643294"
+      - key: SUPERADMIN_PASSWORD
+        sync: false
+      - key: SMTP_HOST
+        value: smtp.gmail.com
+      - key: SMTP_PORT
+        value: "587"
+      - key: SMTP_USER
+        value: khalidelsadig10@gmail.com
+      - key: SMTP_PASSWORD
+        sync: false
