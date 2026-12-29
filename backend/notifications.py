@@ -19,7 +19,7 @@ def _send_email_sync(to_email: str, subject: str, body: str) -> bool:
     host = os.getenv("SMTP_HOST", "smtp.gmail.com").strip()
     port = int(os.getenv("SMTP_PORT", "587").strip() or "587")
     user = os.getenv("SMTP_USER", "").strip()
-    password = os.getenv("SMTP_PASSWORD", "").strip()
+    password = os.getenv("SMTP_PASSWORD", "").replace(" ", "").strip()
     if not (user and password and to_email):
         return False
     msg = EmailMessage()
