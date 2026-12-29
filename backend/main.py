@@ -70,7 +70,7 @@ def seed_database():
         # Ensure Super Admin exists (configured via .env)
         sa_email = os.getenv("SUPERADMIN_EMAIL", "khalidelsadig10@gmail.com").strip().lower()
         sa_password = os.getenv("SUPERADMIN_PASSWORD", "super123")
-        sa_phone = os.getenv("SUPERADMIN_PHONE", "249965317736").strip()
+        sa_phone = os.getenv("SUPERADMIN_PHONE", "249964643294").strip()
         sa_user = db.query(models.User).filter(models.User.email == sa_email).first()
         if not sa_user:
             db.add(

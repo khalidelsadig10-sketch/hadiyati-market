@@ -1,6 +1,6 @@
 const APP_CONFIG = window.HADIYATI_CONFIG || {};
 const API_BASE = APP_CONFIG.API_BASE || "http://127.0.0.1:8000";
-const WHATSAPP_NUMBER = APP_CONFIG.WHATSAPP_NUMBER || "249965317736"; // عدّلها في config.js
+const WHATSAPP_NUMBER = APP_CONFIG.WHATSAPP_NUMBER || "249964643294"; // عدّلها في config.js
 const DELIVERY_FEE = 1500;
 const WRAP_FEE = 1000;
 const STORAGE_KEY = "hola_gifts_state_v1";
