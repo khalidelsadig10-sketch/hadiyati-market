@@ -352,6 +352,11 @@ function updateAuthUI() {
   const btn = document.getElementById("authBtn");
   const roleSelect = document.getElementById("roleSelect");
   const adminNavBtn = document.getElementById("adminNavBtn");
+  const storeNavBtn = document.getElementById("storeNavBtn");
+  const trackNavBtn = document.getElementById("trackNavBtn");
+  const openStoreReqBtn = document.getElementById("openStoreRequestBtn");
+  const cartToggleBtn = document.getElementById("cartToggleBtn");
+
   if (authState.user) {
     btn.textContent = `خروج (${authState.user.full_name})`;
     currentRole = authState.user.role;
@@ -361,10 +366,23 @@ function updateAuthUI() {
     currentRole = "customer";
     roleSelect.value = "customer";
   }
+
+  const isSuper = currentRole === "super_admin";
   const canSeeAdmin = ["admin", "staff", "super_admin"].includes(currentRole);
-  if (adminNavBtn) adminNavBtn.classList.toggle("hidden", !canSeeAdmin);
+
+  // Super Admin sees a pure Platform Management interface (no shopping/cart/add-store clutter)
+  if (storeNavBtn) storeNavBtn.classList.toggle("hidden", isSuper);
+  if (trackNavBtn) trackNavBtn.classList.toggle("hidden", isSuper);
+  if (openStoreReqBtn) openStoreReqBtn.classList.toggle("hidden", isSuper);
+  if (cartToggleBtn) cartToggleBtn.classList.toggle("hidden", isSuper);
+
+  if (adminNavBtn) {
+    adminNavBtn.classList.toggle("hidden", !canSeeAdmin);
+    if (isSuper) adminNavBtn.textContent = "⚙️ لوحة إدارة المنصة";
+  }
+
   const storesTabBtn = document.getElementById("storesApprovalTabBtn");
-  if (storesTabBtn) storesTabBtn.classList.toggle("hidden", currentRole !== "super_admin");
+  if (storesTabBtn) storesTabBtn.classList.toggle("hidden", !isSuper);
   const staffTabBtn = document.getElementById("staffTabBtn");
   if (staffTabBtn) staffTabBtn.classList.toggle("hidden", !["admin", "super_admin"].includes(currentRole));
   if (!canSeeAdmin) {
@@ -1215,22 +1233,56 @@ function renderOrderTrackResult(order) {
 }
 
 /* Admin Dashboard */
+function activateAdminTab(tabName) {
+  document.querySelectorAll(".admin-tabs .tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === tabName));
+  document.querySelectorAll("#view-admin .tab-panel").forEach((p) => p.classList.toggle("active", p.id === `tab-${tabName}`));
+}
+
 function renderAdmin() {
   const canEdit = hasPerm("orders");
   const isAdmin = hasPerm("products");
   const canManageSettings = hasPerm("settings");
   const canSeeReports = hasPerm("reports");
   const isSuperAdmin = currentRole === "super_admin";
+
+  const headerTitle = document.getElementById("adminHeaderTitle");
+  const roleHint = document.getElementById("adminRoleHint");
+  if (headerTitle && roleHint) {
+    if (isSuperAdmin) {
+      headerTitle.textContent = "⚙️ لوحة تحكم مدير المنصة (Super Admin)";
+      roleHint.textContent = "متابعة المتاجر المشتركة، مراجعة طلبات إضافة المتاجر، وإحصائيات منصة هَديّتي";
+    } else if (currentRole === "admin") {
+      headerTitle.textContent = "🏪 لوحة تحكم المتجر";
+      roleHint.textContent = "إدارة منتجات متجرك، الطلبات، الموظفين، التغليف، ومناطق التوصيل";
+    } else {
+      headerTitle.textContent = "👤 لوحة الموظف";
+      roleHint.textContent = "متابعة وتنفيذ المهام والصلاحيات المخصصة لك";
+    }
+  }
+
   document.getElementById("adminAccessBanner").classList.toggle("hidden", ["admin", "staff", "super_admin"].includes(currentRole));
-  document.getElementById("openAddProductBtn").classList.toggle("hidden", !isAdmin);
+  document.getElementById("openAddProductBtn").classList.toggle("hidden", !isAdmin || isSuperAdmin);
   document.getElementById("openAddProductBtn").disabled = !isAdmin;
-  document.querySelector('.tab-btn[data-tab="products"]')?.classList.toggle("hidden", !isAdmin);
-  document.querySelector('.tab-btn[data-tab="wraps"]')?.classList.toggle("hidden", !canManageSettings);
-  document.querySelector('.tab-btn[data-tab="zones"]')?.classList.toggle("hidden", !canManageSettings);
+  document.querySelector('.tab-btn[data-tab="products"]')?.classList.toggle("hidden", !isAdmin || isSuperAdmin);
+  document.querySelector('.tab-btn[data-tab="wraps"]')?.classList.toggle("hidden", !canManageSettings || isSuperAdmin);
+  document.querySelector('.tab-btn[data-tab="zones"]')?.classList.toggle("hidden", !canManageSettings || isSuperAdmin);
   document.getElementById("kpiGrid")?.classList.toggle("hidden", !canSeeReports);
-  document.querySelector(".chart-card")?.classList.toggle("hidden", !canSeeReports);
+  document.querySelector(".chart-card")?.classList.toggle("hidden", !canSeeReports || isSuperAdmin);
   const storesTabBtn = document.getElementById("storesApprovalTabBtn");
   if (storesTabBtn) storesTabBtn.classList.toggle("hidden", !isSuperAdmin);
+
+  // For Super Admin, make "طلبات المتاجر" the first active tab automatically
+  if (isSuperAdmin) {
+    const activeTab = document.querySelector(".admin-tabs .tab-btn.active")?.dataset.tab;
+    if (!activeTab || ["products", "wraps", "zones"].includes(activeTab) || activeTab === "orders") {
+      if (!window.__superAdminTabInit) {
+        activateAdminTab("stores");
+        window.__superAdminTabInit = true;
+      }
+    }
+  } else {
+    window.__superAdminTabInit = false;
+  }
 
   const totalProducts = state.products.length;
   const pendingOrders = state.orders.filter((o) => o.status === "pending" || o.status === "confirmed").length;
@@ -1238,13 +1290,27 @@ function renderAdmin() {
   const completedOrders = state.orders.filter((o) => ["delivered", "picked_up"].includes(o.status)).length;
   const revenue = state.orders.filter((o) => o.status !== "cancelled").reduce((s, o) => s + Number(o.total_amount || 0), 0);
 
-  document.getElementById("kpiGrid").innerHTML = `
-    <div class="kpi-card"><span>إجمالي المنتجات</span><strong>${totalProducts}</strong></div>
-    <div class="kpi-card pink"><span>طلبات جديدة</span><strong>${pendingOrders}</strong></div>
-    <div class="kpi-card blue"><span>قيد التجهيز / التوصيل</span><strong>${preparingOrders}</strong></div>
-    <div class="kpi-card"><span>طلبات مكتملة</span><strong>${completedOrders}</strong></div>
-    <div class="kpi-card pink"><span>إجمالي المبيعات</span><strong>${fmt(revenue)}</strong></div>
-  `;
+  if (isSuperAdmin) {
+    const allStores = state.stores || [];
+    const approvedStores = allStores.filter((s) => s.status === "approved").length;
+    const pendingStores = allStores.filter((s) => s.status === "pending").length;
+    const rejectedStores = allStores.filter((s) => s.status === "rejected").length;
+    document.getElementById("kpiGrid").innerHTML = `
+      <div class="kpi-card"><span>🏪 إجمالي المتاجر المشتركة</span><strong>${allStores.length}</strong></div>
+      <div class="kpi-card blue"><span>✅ متاجر معتمدة ونشطة</span><strong>${approvedStores}</strong></div>
+      <div class="kpi-card pink"><span>⏳ طلبات بانتظار الموافقة</span><strong>${pendingStores}</strong></div>
+      <div class="kpi-card"><span>✕ متاجر مرفوضة</span><strong>${rejectedStores}</strong></div>
+      <div class="kpi-card pink"><span>📦 إجمالي طلبات المنصة</span><strong>${state.orders.length}</strong></div>
+    `;
+  } else {
+    document.getElementById("kpiGrid").innerHTML = `
+      <div class="kpi-card"><span>إجمالي المنتجات</span><strong>${totalProducts}</strong></div>
+      <div class="kpi-card pink"><span>طلبات جديدة</span><strong>${pendingOrders}</strong></div>
+      <div class="kpi-card blue"><span>قيد التجهيز / التوصيل</span><strong>${preparingOrders}</strong></div>
+      <div class="kpi-card"><span>طلبات مكتملة</span><strong>${completedOrders}</strong></div>
+      <div class="kpi-card pink"><span>إجمالي المبيعات</span><strong>${fmt(revenue)}</strong></div>
+    `;
+  }
 
   // Orders distribution chart
   const chartEl = document.getElementById("ordersChart");
@@ -1524,7 +1590,7 @@ function getEditableStore() {
 function populateStoreSettingsForm() {
   const card = document.getElementById("storeEditCard");
   if (!card) return;
-  const canEditStore = ["admin", "super_admin"].includes(currentRole);
+  const canEditStore = currentRole === "admin";
   card.classList.toggle("hidden", !canEditStore);
   const store = getEditableStore();
   if (!store) return;
