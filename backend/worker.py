@@ -82,4 +82,4 @@ class Default(WorkerEntrypoint):
         # PyMySQL is synchronous. Serialize API requests per isolate as advised
         # by the Cloudflare Python Workers Hyperdrive documentation.
         async with _request_lock:
-            return await asgi.fetch(app, request, self.env)
+            return await asgi.fetch(app, request.js_object, self.env)
