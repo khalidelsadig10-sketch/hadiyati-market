@@ -2,11 +2,13 @@
 import asyncio
 import mimetypes
 import os
+import sys
 from urllib.parse import unquote, urlparse
 
 from workers import Response, WorkerEntrypoint, asgi
 
 os.environ["CLOUDFLARE_WORKERS"] = "1"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 _app = None
 _init_lock = asyncio.Lock()
@@ -28,6 +30,13 @@ def _load_worker_environment(env):
             os.environ[name] = str(value)
 
     os.environ.setdefault("AUTO_INIT_DB", "false")
+
+    required = ("SECRET_KEY", "SUPERADMIN_EMAIL", "SUPERADMIN_PASSWORD")
+    missing = [name for name in required if not os.environ.get(name)]
+    if missing:
+        raise RuntimeError(
+            "Add these Worker secrets before deploying: " + ", ".join(missing)
+        )
 
 
 async def _get_app(env):
