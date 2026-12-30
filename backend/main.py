@@ -21,15 +21,30 @@ from database import Base, SessionLocal, engine, get_db
 DELIVERY_FEE = 1500.0
 GIFT_WRAP_FEE = 1000.0
 UPLOADS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "uploads")
-os.makedirs(UPLOADS_DIR, exist_ok=True)
+IS_CLOUDFLARE_WORKERS = os.getenv("CLOUDFLARE_WORKERS", "").strip() == "1"
+if not IS_CLOUDFLARE_WORKERS:
+    os.makedirs(UPLOADS_DIR, exist_ok=True)
 ALLOWED_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"}
 
 app = FastAPI(
-    title="Hola Gifts – Online Store API",
-    description="Backend API لمتجر هولا للهدايا (المنتجات، السلة، الطلبات، التوصيل والاستلام، ولوحة التحكم)",
+    title="Hadiyati Market API",
+    description="Backend API لمنصة هَديّتي",
     version="1.0.0",
 )
-app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
+if not IS_CLOUDFLARE_WORKERS:
+    app.mount("/uploads", StaticFiles(directory=UPLOADS_DIR), name="uploads")
+
+
+async def save_uploaded_image(filename: str, raw_bytes: bytes):
+    """Persist images in R2 on Workers, or on disk for local development."""
+    bucket = getattr(app.state, "r2_bucket", None)
+    if bucket is not None:
+        await bucket.put(filename, raw_bytes)
+        return
+    if IS_CLOUDFLARE_WORKERS:
+        raise HTTPException(status_code=503, detail="تخزين الصور غير مُعدّ على الخادم")
+    with open(os.path.join(UPLOADS_DIR, filename), "wb") as image_file:
+        image_file.write(raw_bytes)
 
 # Simple in-memory rate limiter for auth & store request endpoints
 _RATE_BUCKETS = defaultdict(list)
@@ -235,24 +250,92 @@ def seed_database():
         db.close()
 
 
+def _schema_check():
+    from sqlalchemy import inspect
+
+    inspector = inspect(engine)
+    existing_tables = set(inspector.get_table_names())
+    missing_tables = sorted(set(Base.metadata.tables.keys()) - existing_tables)
+    incompatible = []
+
+    for table_name, model_table in Base.metadata.tables.items():
+        if table_name not in existing_tables:
+            continue
+        existing_columns = {
+            column["name"] for column in inspector.get_columns(table_name)
+        }
+        missing_columns = sorted(
+            {column.name for column in model_table.columns} - existing_columns
+        )
+        if missing_columns:
+            incompatible.append(f"{table_name}: {', '.join(missing_columns)}")
+
+        # The legacy SQL schema uses an ENUM that does not include super_admin.
+        if table_name == "users":
+            role_column = next(
+                (column for column in inspector.get_columns(table_name)
+                 if column["name"] == "role"),
+                None,
+            )
+            if role_column and "enum" in str(role_column["type"]).lower():
+                role_type = str(role_column["type"]).lower()
+                if "super_admin" not in role_type:
+                    incompatible.append("users.role: enum does not allow super_admin")
+
+    return missing_tables, incompatible
+
+
 @app.on_event("startup")
 def on_startup():
+    auto_init = os.getenv("AUTO_INIT_DB", "true").strip().lower() in ("1", "true", "yes")
+    attempts = 1 if IS_CLOUDFLARE_WORKERS else 15
     last_err = None
-    for attempt in range(1, 16):
+
+    for attempt in range(1, attempts + 1):
         try:
-            Base.metadata.create_all(bind=engine)
-            seed_database()
+            from sqlalchemy import text
+
+            with engine.connect() as connection:
+                connection.execute(text("SELECT 1"))
+
+            missing_tables, incompatible = _schema_check()
+            if incompatible and auto_init:
+                raise RuntimeError(
+                    "Existing database schema is incompatible with this app; "
+                    "no automatic changes were made: " + "; ".join(incompatible)
+                )
+
+            if auto_init:
+                if IS_CLOUDFLARE_WORKERS and not os.getenv("SUPERADMIN_PASSWORD"):
+                    raise RuntimeError(
+                        "Set the SUPERADMIN_PASSWORD Worker secret before enabling AUTO_INIT_DB."
+                    )
+                Base.metadata.create_all(bind=engine)
+                seed_database()
+                missing_tables, incompatible = _schema_check()
+
+            app.state.database_connected = True
+            app.state.database_schema_ready = not missing_tables and not incompatible
             return
         except Exception as err:
             last_err = err
-            print(f"[startup] Waiting for database (attempt {attempt}/15): {err}")
-            time.sleep(1.5)
+            print(f"[startup] Database initialization/check failed: {err}")
+            if attempt < attempts:
+                time.sleep(1.5)
+
     raise last_err
 
 
 @app.get("/")
+@app.get("/health")
 def root():
-    return {"service": "Hola Gifts API", "status": "ok", "docs": "/docs"}
+    return {
+        "service": "Hadiyati Market API",
+        "status": "ok",
+        "database_connected": bool(getattr(app.state, "database_connected", False)),
+        "database_schema_ready": bool(getattr(app.state, "database_schema_ready", False)),
+        "docs": "/docs",
+    }
 
 
 # ==================== AUTH ====================
@@ -490,7 +573,7 @@ def stores_overview(
 
 
 @app.post("/api/stores/upload-logo")
-def upload_store_logo(payload: schemas.ImageUploadPayload, request: Request):
+async def upload_store_logo(payload: schemas.ImageUploadPayload, request: Request):
     check_rate_limit(request, "upload_logo", max_requests=10, window_seconds=60)
     ext = os.path.splitext(payload.filename or "")[1].lower()
     if ext not in ALLOWED_IMAGE_EXTS:
@@ -505,8 +588,7 @@ def upload_store_logo(payload: schemas.ImageUploadPayload, request: Request):
     if len(raw_bytes) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="حجم الشعار يجب أن لا يتجاوز 5 ميجابايت")
     filename = f"logo_{uuid.uuid4().hex}{ext}"
-    with open(os.path.join(UPLOADS_DIR, filename), "wb") as f:
-        f.write(raw_bytes)
+    await save_uploaded_image(filename, raw_bytes)
     return {"logo_url": f"/uploads/{filename}"}
 
 
@@ -747,7 +829,7 @@ def list_products(
 
 
 @app.post("/api/products/upload-image")
-def upload_product_image(
+async def upload_product_image(
     payload: schemas.ImageUploadPayload,
     _: models.User = Depends(auth.require_permission("products")),
 ):
@@ -764,8 +846,7 @@ def upload_product_image(
     if len(raw_bytes) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="حجم الصورة يجب أن لا يتجاوز 5 ميجابايت")
     filename = f"{uuid.uuid4().hex}{ext}"
-    with open(os.path.join(UPLOADS_DIR, filename), "wb") as f:
-        f.write(raw_bytes)
+    await save_uploaded_image(filename, raw_bytes)
     return {"image_url": f"/uploads/{filename}"}
 
 
