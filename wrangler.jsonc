@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "hadiyati-api",
+  "main": "backend/worker.py",
+  "compatibility_date": "2026-12-30",
+  "compatibility_flags": ["python_workers"],
+  "vars": {
+    "CLOUDFLARE_WORKERS": "1",
+    "AUTO_INIT_DB": "false",
+    "ALLOWED_ORIGINS": "https://hadiyati-market.pages.dev"
+  },
+  "hyperdrive": [
+    {
+      "binding": "HYPERDRIVE",
+      "id": "REPLACE_WITH_HYPERDRIVE_CONFIG_ID"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "HADIYATI_UPLOADS",
+      "bucket_name": "hadiyati-market-uploads"
+    }
+  ]
+}
