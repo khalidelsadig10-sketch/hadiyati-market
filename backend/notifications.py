@@ -58,6 +58,13 @@ def _send_telegram_sync(message: str) -> bool:
 
 
 def _run_async(fn, *args):
+    # Cloudflare Workers do not support detached Python background threads.
+    # Notification delivery is intentionally skipped there until a Queue-based
+    # implementation is configured. Local/server deployments keep the old path.
+    if os.getenv("CLOUDFLARE_WORKERS", "").strip() == "1":
+        print(f"[notifications] {fn.__name__} skipped on Cloudflare Workers")
+        return
+
     def _wrapper():
         try:
             fn(*args)
