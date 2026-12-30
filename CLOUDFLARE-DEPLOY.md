@@ -41,3 +41,14 @@
 - إشعارات البريد وواتساب وتيليجرام التي تعتمد على Thread متوقفة في Workers حالياً؛ نحتاج لاحقاً نقلها إلى Queue أو خدمة إرسال مناسبة.
 - `database/schema.sql` الموجود في المشروع هو مخطط قديم مختلف عن نماذج SQLAlchemy الحالية. لا تستورده على قاعدة TiDB الحالية ولا تشغّل تهيئة تلقائية قبل فحص الجداول.
 - Hyperdrive مع Workers Python يستخدم PyMySQL المتزامن؛ لذلك يتم تسلسل طلبات API داخل كل Worker isolate لتفادي تداخل عمليات الاتصال.
+
+## ربط GitHub بالنشر التلقائي (Workers Builds)
+
+بعد إنشاء Worker باسم `hadiyati-api`:
+1. افتح Worker ثم **Settings → Builds → Connect**، واربط مستودع `khalidelsadig10-sketch/hadiyati-market`.
+2. اختر الفرع `master` والجذر `/` (جذر المستودع).
+3. اترك **Build command** فارغاً، وضع **Deploy command**:
+   `uv run pywrangler deploy`.
+4. احفظ الإعدادات. اسم Worker يجب أن يطابق `hadiyati-api` الموجود في `wrangler.jsonc`.
+
+Workers Builds يجهّز بيئة البناء وبها `uv`، وPywrangler هو أمر النشر الرسمي لمشاريع Python Workers.
