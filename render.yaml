@@ -19,6 +19,10 @@ services:
       - key: DB_SSL
         value: "true"
       - key: AUTO_INIT_DB
+        value: "true"
+      - key: ENVIRONMENT
+        value: "production"
+      - key: ENABLE_DEMO_ACCOUNTS
         value: "false"
       - key: SUPERADMIN_EMAIL
         value: khalidelsadig10@gmail.com
