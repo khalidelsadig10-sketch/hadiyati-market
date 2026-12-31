@@ -1,5 +1,5 @@
-const CACHE_NAME = "hola-gifts-v1";
-const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.json"];
+const CACHE_NAME = "hadiyati-v2";
+const ASSETS = ["./", "./index.html", "./styles.css", "./app.js", "./config.js", "./manifest.json"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
