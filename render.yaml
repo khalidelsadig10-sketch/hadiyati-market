@@ -2,6 +2,7 @@
 services:
   - type: web
     name: hadiyati-api
+    region: frankfurt
     runtime: python
     rootDir: backend
     plan: free
