@@ -4,6 +4,9 @@ import sys
 from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ.setdefault("SUPERADMIN_EMAIL", "root@test.local")
+os.environ.setdefault("SUPERADMIN_PASSWORD", "test-superadmin-password-123")
+os.environ.setdefault("ENABLE_DEMO_ACCOUNTS", "true")
 
 from fastapi import HTTPException
 import main
