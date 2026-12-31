@@ -25,32 +25,3 @@ def get_db():
         yield db
     finally:
         db.close()
-
-
-def configure_for_hyperdrive(hyperdrive):
-    """Configure SQLAlchemy to use Cloudflare's Hyperdrive MySQL binding.
-
-    Hyperdrive terminates TLS at the edge. The Worker-to-Hyperdrive connection
-    therefore uses PyMySQL with TLS disabled, and NullPool avoids reusing
-    sockets across Worker requests.
-    """
-    from urllib.parse import quote_plus
-    from sqlalchemy.pool import NullPool
-
-    global engine
-
-    user = quote_plus(str(hyperdrive.user))
-    password = quote_plus(str(hyperdrive.password))
-    host = str(hyperdrive.host)
-    port = int(hyperdrive.port)
-    database = quote_plus(str(hyperdrive.database))
-    url = f"mysql+pymysql://{user}:{password}@{host}:{port}/{database}"
-
-    engine = create_engine(
-        url,
-        connect_args={"ssl_disabled": True},
-        poolclass=NullPool,
-        pool_pre_ping=False,
-    )
-    SessionLocal.configure(bind=engine)
-    return engine
