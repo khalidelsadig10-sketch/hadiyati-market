@@ -134,6 +134,12 @@ def seed_database():
                     models.Product(store_id=store.id, category_id=cats.get("accessories"), name="طقم ساعة وإسوارة هدايا", description="طقم إكسسوارات داخل علبة مخملية.", price=16500, stock_qty=4, image_emoji="⌚", badge="كمية محدودة", accent="dark")
                 ])
                 db.commit()
+        else:
+            # Retire known development-only accounts left by an older seed.
+            db.query(models.User).filter(
+                models.User.email.in_(["admin@holagifts.com", "staff@holagifts.com"])
+            ).update({models.User.is_active: False}, synchronize_session=False)
+            db.commit()
     finally:
         db.close()
 
