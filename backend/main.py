@@ -808,8 +808,8 @@ def list_orders(
 @app.get("/api/orders/{order_number}", response_model=schemas.OrderOut)
 def get_order_by_number(
     order_number: str,
+    request: Request,
     phone: str = Query(..., min_length=6, max_length=30),
-    request: Request = None,
     db: Session = Depends(get_db),
 ):
     check_rate_limit(request, "order_tracking", max_requests=10, window_seconds=60)
