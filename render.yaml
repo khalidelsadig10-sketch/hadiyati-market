@@ -14,7 +14,11 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: ALLOWED_ORIGINS
-        value: "*"
+        value: "https://hadiyati-market.pages.dev"
+      - key: DB_SSL
+        value: "true"
+      - key: AUTO_INIT_DB
+        value: "false"
       - key: SUPERADMIN_EMAIL
         value: khalidelsadig10@gmail.com
       - key: SUPERADMIN_PHONE
