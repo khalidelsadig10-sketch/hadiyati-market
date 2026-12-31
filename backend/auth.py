@@ -13,7 +13,11 @@ from sqlalchemy.orm import Session
 import models
 from database import get_db
 
-SECRET_KEY = os.getenv("SECRET_KEY", "hola-gifts-dev-secret-change-in-production")
+_ENVIRONMENT = os.getenv("ENVIRONMENT", "development").strip().lower()
+_SECRET_KEY = os.getenv("SECRET_KEY", "")
+if _ENVIRONMENT == "production" and len(_SECRET_KEY) < 32:
+    raise RuntimeError("Production requires a SECRET_KEY of at least 32 characters.")
+SECRET_KEY = _SECRET_KEY or "local-development-only-change-before-deploy-32chars"
 TOKEN_TTL_SECONDS = 60 * 60 * 24 * 7  # 7 days
 
 
