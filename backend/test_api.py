@@ -109,7 +109,7 @@ def run_tests():
         assert any(a[1][0] == "admin@holagifts.com" for a in sent_alerts), "Expected new-order email alert to store owner"
 
         # 7. Order Tracking & My Orders
-        tracked = main.get_order_by_number(order.order_number, order.customer_phone, req, db)
+        tracked = main.get_order_by_number(order.order_number, req, order.customer_phone, db)
         assert tracked.id == order.id
         mine = main.my_orders(cust_tok.user, db)
         assert len(mine) == 1
