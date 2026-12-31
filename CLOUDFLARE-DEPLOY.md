@@ -1,54 +1,50 @@
-# نشر Backend هَديّتي على Cloudflare Workers
+# نشر Backend هَديّتي على Render مع TiDB Cloud
 
-هذا الإعداد يشغّل FastAPI على Python Workers، ويستخدم Hyperdrive للاتصال بقاعدة MySQL/TiDB، وR2 لحفظ الصور بشكل دائم.
+## لماذا Render بدلاً من Cloudflare Hyperdrive؟
+قاعدة TiDB Cloud Starter ترسل رسالة MySQL AuthSwitchRequest أثناء المصادقة، ورسالة البروتوكول هذه غير مدعومة في Hyperdrive حالياً. لا تغيّر كلمة مرور TiDB لمحاولة علاج ذلك. استخدم اتصال MySQL المباشر من خادم Python طويل التشغيل، مع TLS.
 
-## الملفات المطلوبة
-- `backend/worker.py`: مدخل Cloudflare Worker.
-- `pyproject.toml`: اعتماديات Python Workers.
-- `wrangler.jsonc`: إعداد Worker وربط Hyperdrive وR2.
+## إعداد Render
 
-## قبل النشر من لوحة Cloudflare
+1. افتح https://dashboard.render.com وسجّل الدخول.
+2. اضغط **New + → Web Service**.
+3. اختر **Build and deploy from a Git repository** واربط GitHub إذا طُلب منك.
+4. اختر المستودع `khalidelsadig10-sketch/hadiyati-market` والفرع `master`.
+5. اضبط:
+   - **Name:** `hadiyati-api`
+   - **Region:** Frankfurt (الأقرب إلى TiDB Frankfurt)
+   - **Branch:** `master`
+   - **Root Directory:** `backend`
+   - **Runtime:** Python 3
+   - **Build Command:** `pip install -r requirements.txt`
+   - **Start Command:** `uvicorn main:app --host 0.0.0.0 --port $PORT`
+   - **Instance Type:** Free (للاختبار الأولي)
+6. في **Environment** أضف القيم:
+   - `DATABASE_URL`: رابط MySQL من TiDB بصيغة `mysql+pymysql://USER:PASSWORD@HOST:PORT/test`؛ استخدم host/port/user من TiDB. لا تضع الرابط في GitHub.
+   - `DB_SSL`: `true`
+   - `AUTO_INIT_DB`: `false` مؤقتاً لحماية الجداول الموجودة.
+   - `SECRET_KEY`: قيمة طويلة عشوائية.
+   - `SUPERADMIN_EMAIL`: بريد مدير المنصة الذي تريد استخدامه.
+   - `SUPERADMIN_PASSWORD`: كلمة مرور قوية تختارها.
+   - `ALLOWED_ORIGINS`: `https://hadiyati-market.pages.dev`
+   - `SUPERADMIN_PHONE`: رقمك الدولي (اختياري).
+7. أنشئ الخدمة وانتظر نتيجة النشر.
 
-1. من **Storage & databases → Hyperdrive** أنشئ إعداداً باسم `hadiyati-tidb`.
-2. استخدم معلومات الاتصال التي يعرضها زر **Connect** في TiDB Cloud. لا تفترض اسم قاعدة أو منفذاً من عندك؛ استخدم القيم الظاهرة في TiDB.
-3. عند إدخال Connection String داخل Cloudflare فقط، تأكد من اختيار بروتوكول MySQL وقاعدة البيانات الصحيحة. لا تضع كلمة السر أو الرابط في GitHub أو المحادثة.
-4. انسخ **Hyperdrive configuration ID** الناتج، واستبدل قيمة `REPLACE_WITH_HYPERDRIVE_CONFIG_ID` في `wrangler.jsonc`.
-5. من **R2 Object Storage** أنشئ bucket باسم `hadiyati-market-uploads` (أو غيّر الاسم في `wrangler.jsonc` ليطابق اسم الـ bucket الذي أنشأته).
-6. اربط مستودع GitHub مع **Workers Builds**، واجعل جذر المشروع هو جذر المستودع، وأمر النشر:
-   `uv run pywrangler deploy`.
+## السماح بالاتصال من Render في TiDB
 
-## الأسرار (لا تحفظها في GitHub)
+TiDB Cloud Starter يتطلب وجود عنوان المصدر ضمن قواعد IP المسموح بها. بعد نشر الخدمة، افتح تفاصيل الخدمة في Render ثم **Connect → Outbound** وانسخ نطاقات IP الخاصة بالمنطقة. أضف هذه النطاقات إلى **TiDB → Settings → Networking / IP Access List**. نطاقات Render المشتركة قد تتغير دورياً، لذلك راجعها عند انقطاع الاتصال.
 
-من إعدادات Worker → Settings → Variables and Secrets أضف:
-- `SECRET_KEY` — قيمة عشوائية قوية.
-- `SUPERADMIN_EMAIL` — بريد مدير المنصة الذي ستستخدمه.
-- `SUPERADMIN_PASSWORD` — كلمة مرور قوية تختارها أنت.
-- `SUPERADMIN_PHONE` — رقم الهاتف بصيغة دولية (اختياري).
+لا تضبط قاعدة TiDB على `0.0.0.0/0` لمجرد تجاوز المشكلة. حافظ على كلمة مرور قوية وTLS.
 
-لا تفعّل تهيئة قاعدة البيانات تلقائياً الآن. المتغير `AUTO_INIT_DB` مضبوط على `false` عمداً حتى نفحص بنية قاعدة TiDB الحالية. بعد التأكد من أن قاعدة البيانات فارغة أو أن مخططها مطابق لنماذج المشروع، يمكن تفعيل التهيئة مرة واحدة. عند تفعيلها، يشترط وجود `SUPERADMIN_PASSWORD` كـ Secret.
+## قبل تفعيل الجداول
 
-## فحص الاتصال
+المتغير `AUTO_INIT_DB` مضبوط على `false` عمداً. بعد أول نشر، نفحص قاعدة البيانات في TiDB SQL Editor لنعرف هل تحتوي على جداول المشروع وما إذا كان مخططها يطابق نماذج المشروع. لا تغيّر إلى `true` ولا تستورد `database/schema.sql` قبل الفحص؛ ملف SQL القديم مختلف عن نماذج SQLAlchemy الحالية.
 
-بعد النشر افتح:
-- `https://<worker-domain>/`
-- `https://<worker-domain>/docs`
+عندما تكون القاعدة فارغة بالكامل وبعد تأكيد ذلك، يمكن تفعيل `AUTO_INIT_DB=true` مرة واحدة ليُنشئ التطبيق الجداول ويضيف بيانات بداية، مع ضبط كلمة مرور مدير المنصة مسبقاً.
 
-يعرض المسار الأول `database_connected` و`database_schema_ready`. لا تربط واجهة Pages بعنوان API قبل أن يظهر اتصال قاعدة البيانات ويكون المخطط جاهزاً.
+## ربط الواجهة بعد النشر
 
-## ملاحظات تشغيلية
+بعد ظهور رابط Render مثل `https://hadiyati-api.onrender.com`، نغيّر `frontend/config.js` إلى رابط API الحقيقي ثم نرفع التعديل إلى GitHub ليعيد Cloudflare Pages نشر الواجهة.
 
-- رفع صور المنتجات والشعارات يستخدم R2، وليس قرص Worker المؤقت.
-- إشعارات البريد وواتساب وتيليجرام التي تعتمد على Thread متوقفة في Workers حالياً؛ نحتاج لاحقاً نقلها إلى Queue أو خدمة إرسال مناسبة.
-- `database/schema.sql` الموجود في المشروع هو مخطط قديم مختلف عن نماذج SQLAlchemy الحالية. لا تستورده على قاعدة TiDB الحالية ولا تشغّل تهيئة تلقائية قبل فحص الجداول.
-- Hyperdrive مع Workers Python يستخدم PyMySQL المتزامن؛ لذلك يتم تسلسل طلبات API داخل كل Worker isolate لتفادي تداخل عمليات الاتصال.
+## حدود الخطة المجانية
 
-## ربط GitHub بالنشر التلقائي (Workers Builds)
-
-بعد إنشاء Worker باسم `hadiyati-api`:
-1. افتح Worker ثم **Settings → Builds → Connect**، واربط مستودع `khalidelsadig10-sketch/hadiyati-market`.
-2. اختر الفرع `master` والجذر `/` (جذر المستودع).
-3. اترك **Build command** فارغاً، وضع **Deploy command**:
-   `uv run pywrangler deploy`.
-4. احفظ الإعدادات. اسم Worker يجب أن يطابق `hadiyati-api` الموجود في `wrangler.jsonc`.
-
-Workers Builds يجهّز بيئة البناء وبها `uv`، وPywrangler هو أمر النشر الرسمي لمشاريع Python Workers.
+خدمة Render المجانية مناسبة للاختبار: تنام بعد 15 دقيقة من عدم النشاط وقد تستغرق قرابة دقيقة للاستيقاظ، كما يمكن إعادة تشغيلها. لا تعتبرها استضافة إنتاجية مضمونة. ملفات الرفع المحلية ليست تخزيناً دائماً؛ ينبغي إكمال ربط Cloudflare R2 قبل الاعتماد على رفع الصور في الاستخدام الفعلي.
