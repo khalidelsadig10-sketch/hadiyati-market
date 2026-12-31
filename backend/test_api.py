@@ -4,6 +4,9 @@ import sys
 from types import SimpleNamespace
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+os.environ.setdefault("SUPERADMIN_EMAIL", "root@test.local")
+os.environ.setdefault("SUPERADMIN_PASSWORD", "test-superadmin-password-123")
+os.environ.setdefault("ENABLE_DEMO_ACCOUNTS", "true")
 
 from fastapi import HTTPException
 import main
@@ -106,7 +109,7 @@ def run_tests():
         assert any(a[1][0] == "admin@holagifts.com" for a in sent_alerts), "Expected new-order email alert to store owner"
 
         # 7. Order Tracking & My Orders
-        tracked = main.get_order_by_number(order.order_number, db)
+        tracked = main.get_order_by_number(order.order_number, req, order.customer_phone, db)
         assert tracked.id == order.id
         mine = main.my_orders(cust_tok.user, db)
         assert len(mine) == 1

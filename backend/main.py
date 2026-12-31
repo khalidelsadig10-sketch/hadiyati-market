@@ -80,175 +80,68 @@ app.add_middleware(
 
 
 def seed_database():
+    """Create the platform administrator and optional starter/demo catalog."""
+    sa_email = os.getenv("SUPERADMIN_EMAIL", "").strip().lower()
+    sa_password = os.getenv("SUPERADMIN_PASSWORD", "")
+    sa_phone = os.getenv("SUPERADMIN_PHONE", "").strip()
+    if not sa_email or not sa_password:
+        raise RuntimeError("SUPERADMIN_EMAIL and SUPERADMIN_PASSWORD must be configured before database initialization.")
+    if len(sa_password) < 12:
+        raise RuntimeError("SUPERADMIN_PASSWORD must contain at least 12 characters.")
     db = SessionLocal()
     try:
-        # Ensure Super Admin exists (configured via .env)
-        sa_email = os.getenv("SUPERADMIN_EMAIL", "khalidelsadig10@gmail.com").strip().lower()
-        sa_password = os.getenv("SUPERADMIN_PASSWORD", "super123")
-        sa_phone = os.getenv("SUPERADMIN_PHONE", "249964643294").strip()
         sa_user = db.query(models.User).filter(models.User.email == sa_email).first()
         if not sa_user:
-            db.add(
-                models.User(
-                    full_name="مدير منصة هَديّتي",
-                    email=sa_email,
-                    phone=sa_phone,
-                    password_hash=auth.hash_password(sa_password),
-                    role="super_admin",
-                    is_active=True,
-                )
-            )
+            db.add(models.User(full_name="مدير منصة هَديّتي", email=sa_email, phone=sa_phone or None, password_hash=auth.hash_password(sa_password), role="super_admin", is_active=True))
             db.commit()
         elif sa_user.role != "super_admin":
             sa_user.role = "super_admin"
             db.commit()
-
-        # Ensure default approved store (Hola Gifts) exists
-        default_store = db.query(models.Store).filter(models.Store.slug == "hola-gifts").first()
-        if not default_store:
-            default_store = models.Store(
-                name="Hola Gifts – هولا للهدايا",
-                slug="hola-gifts",
-                description="أول متجر في منصة هَديّتي — بوكسات هدايا، ورود، عطور وشوكولاتة.",
-                category="هدايا ومنوعات",
-                city="الخرطوم",
-                whatsapp_number="249000000000",
-                logo_emoji="🎁",
-                status="approved",
-            )
-            db.add(default_store)
-            db.commit()
-            db.refresh(default_store)
-
-        if db.query(models.User).filter(models.User.email == "admin@holagifts.com").count() == 0:
-            admin_user = models.User(
-                store_id=default_store.id,
-                full_name="مدير متجر هولا",
-                email="admin@holagifts.com",
-                phone="0912345678",
-                password_hash=auth.hash_password("admin123"),
-                role="admin",
-            )
-            staff_user = models.User(
-                store_id=default_store.id,
-                full_name="موظف الطلبات",
-                email="staff@holagifts.com",
-                phone="0912000000",
-                password_hash=auth.hash_password("staff123"),
-                role="staff",
-            )
-            db.add_all([admin_user, staff_user])
-            db.commit()
-            db.refresh(admin_user)
-            default_store.owner_user_id = admin_user.id
-            db.commit()
-        else:
-            # Backfill store_id on legacy seeded admin/staff if missing
-            for email in ("admin@holagifts.com", "staff@holagifts.com"):
-                u = db.query(models.User).filter(models.User.email == email).first()
-                if u and u.store_id is None:
-                    u.store_id = default_store.id
-            db.commit()
-
         if db.query(models.DeliveryZone).count() == 0:
-            db.add_all(
-                [
-                    models.DeliveryZone(name="الخرطوم - وسط", fee=1500),
-                    models.DeliveryZone(name="الرياض / المنشية", fee=2000),
-                    models.DeliveryZone(name="الصحافة / المعمورة", fee=2500),
-                    models.DeliveryZone(name="بحري", fee=3000),
-                    models.DeliveryZone(name="أم درمان", fee=3500),
-                ]
-            )
+            db.add_all([models.DeliveryZone(name="الخرطوم - وسط", fee=1500), models.DeliveryZone(name="الرياض / المنشية", fee=2000), models.DeliveryZone(name="الصحافة / المعمورة", fee=2500), models.DeliveryZone(name="بحري", fee=3000), models.DeliveryZone(name="أم درمان", fee=3500)])
             db.commit()
-
         if db.query(models.GiftWrapOption).count() == 0:
-            db.add_all(
-                [
-                    models.GiftWrapOption(name="بدون تغليف", fee=0),
-                    models.GiftWrapOption(name="تغليف سلوفان شفاف وشريطة", fee=500),
-                    models.GiftWrapOption(name="تغليف وردي فاخر", fee=1000),
-                    models.GiftWrapOption(name="تغليف أزرق ملكي", fee=1000),
-                    models.GiftWrapOption(name="تغليف كرافت كلاسيكي", fee=1200),
-                    models.GiftWrapOption(name="تغليف ذهبي فاخر", fee=1500),
-                    models.GiftWrapOption(name="بوكس مخملي مع شريطة ساتان", fee=2500),
-                ]
-            )
+            db.add_all([models.GiftWrapOption(name="بدون تغليف", fee=0), models.GiftWrapOption(name="تغليف سلوفان شفاف وشريطة", fee=500), models.GiftWrapOption(name="تغليف وردي فاخر", fee=1000), models.GiftWrapOption(name="تغليف أزرق ملكي", fee=1000), models.GiftWrapOption(name="تغليف كرافت كلاسيكي", fee=1200), models.GiftWrapOption(name="تغليف ذهبي فاخر", fee=1500), models.GiftWrapOption(name="بوكس مخملي مع شريطة ساتان", fee=2500)])
             db.commit()
-
         if db.query(models.Category).count() == 0:
-            categories = [
-                models.Category(name_ar="بوكسات الهدايا", name_en="Gift Boxes", slug="gift-boxes", icon="🎁", sort_order=1),
-                models.Category(name_ar="الورود والباقات", name_en="Flowers", slug="flowers", icon="🌹", sort_order=2),
-                models.Category(name_ar="العطور", name_en="Perfumes", slug="perfumes", icon="✨", sort_order=3),
-                models.Category(name_ar="الشوكولاتة", name_en="Chocolates", slug="chocolates", icon="🍫", sort_order=4),
-                models.Category(name_ar="إكسسوارات وهدايا", name_en="Accessories", slug="accessories", icon="🎀", sort_order=5),
-            ]
-            db.add_all(categories)
+            db.add_all([models.Category(name_ar="بوكسات الهدايا", name_en="Gift Boxes", slug="gift-boxes", icon="🎁", sort_order=1), models.Category(name_ar="الورود والباقات", name_en="Flowers", slug="flowers", icon="🌹", sort_order=2), models.Category(name_ar="العطور", name_en="Perfumes", slug="perfumes", icon="✨", sort_order=3), models.Category(name_ar="الشوكولاتة", name_en="Chocolates", slug="chocolates", icon="🍫", sort_order=4), models.Category(name_ar="إكسسوارات وهدايا", name_en="Accessories", slug="accessories", icon="🎀", sort_order=5)])
             db.commit()
-
-        if db.query(models.Product).count() == 0:
-            cats = {c.slug: c.id for c in db.query(models.Category).all()}
-            products = [
-                models.Product(
-                    store_id=default_store.id,
-                    category_id=cats.get("gift-boxes"),
-                    name="بوكس السعادة الملكي",
-                    description="بوكس هدايا فاخر يضم عطر ناعم، شوكولاتة بلجيكية، وبطاقة إهداء مكتوبة بعناية.",
-                    price=14500, old_price=17000, stock_qty=12, image_emoji="🎁",
-                    badge="الأكثر مبيعاً", accent="pink", is_featured=True,
-                ),
-                models.Product(
-                    store_id=default_store.id,
-                    category_id=cats.get("flowers"),
-                    name="باقة الورد الوردي الفاخرة",
-                    description="تنسيق أنيق من الورد الجوري الوردي مع تغليف حريري وشريط ستان أزرق.",
-                    price=9500, stock_qty=18, image_emoji="💐",
-                    badge="توصيل سريع", accent="blue", is_featured=True,
-                ),
-                models.Product(
-                    store_id=default_store.id,
-                    category_id=cats.get("perfumes"),
-                    name="طقم عطر هولا سيجنتشر",
-                    description="عطر زهري فاخر يدوم طويلاً داخل علبة إهداء أنيقة مناسبة لكل المناسبات.",
-                    price=18500, old_price=21000, stock_qty=7, image_emoji="🧴",
-                    badge="خصم خاص", accent="dark", is_featured=True,
-                ),
-                models.Product(
-                    store_id=default_store.id,
-                    category_id=cats.get("chocolates"),
-                    name="صندوق الشوكولاتة البلجيكية",
-                    description="تشكيلة مميزة من 24 قطعة شوكولاتة فاخرة بنكهات البندق والكراميل.",
-                    price=8200, stock_qty=25, image_emoji="🍫",
-                    accent="pink", is_featured=False,
-                ),
-                models.Product(
-                    store_id=default_store.id,
-                    category_id=cats.get("gift-boxes"),
-                    name="بوكس عيد الميلاد المميز",
-                    description="هدية متكاملة لأعياد الميلاد مع بالون هيليوم، مج حراري، وشوكولاتة.",
-                    price=12000, old_price=13800, stock_qty=10, image_emoji="🎂",
-                    badge="جديد", accent="blue", is_featured=True,
-                ),
-                models.Product(
-                    store_id=default_store.id,
-                    category_id=cats.get("accessories"),
-                    name="طقم ساعة وإسوارة هدايا",
-                    description="طقم إكسسوارات أنيق بتصميم عصري داخل علبة مخملية جاهزة للإهداء.",
-                    price=16500, stock_qty=4, image_emoji="⌚",
-                    badge="كمية محدودة", accent="dark", is_featured=False,
-                ),
-            ]
-            db.add_all(products)
-            db.commit()
+        enable_demo = os.getenv("ENABLE_DEMO_ACCOUNTS", "true").strip().lower() in ("1", "true", "yes")
+        if enable_demo:
+            store = db.query(models.Store).filter(models.Store.slug == "hola-gifts").first()
+            if not store:
+                store = models.Store(name="Hola Gifts – هولا للهدايا", slug="hola-gifts", description="متجر هدايا تجريبي — حدّث بياناته قبل الإطلاق العام.", category="هدايا ومنوعات", city="الخرطوم", whatsapp_number="249000000000", logo_emoji="🎁", status="approved")
+                db.add(store); db.commit(); db.refresh(store)
+            admin = db.query(models.User).filter(models.User.email == "admin@holagifts.com").first()
+            staff = db.query(models.User).filter(models.User.email == "staff@holagifts.com").first()
+            if not admin:
+                admin = models.User(store_id=store.id, full_name="مدير متجر هولا", email="admin@holagifts.com", phone="0912345678", password_hash=auth.hash_password(os.getenv("DEMO_ADMIN_PASSWORD", "admin123")), role="admin")
+                db.add(admin)
+            if not staff:
+                staff = models.User(store_id=store.id, full_name="موظف الطلبات", email="staff@holagifts.com", phone="0912000000", password_hash=auth.hash_password(os.getenv("DEMO_STAFF_PASSWORD", "staff123")), role="staff")
+                db.add(staff)
+            db.commit(); db.refresh(admin)
+            if not store.owner_user_id:
+                store.owner_user_id = admin.id; db.commit()
+            if db.query(models.Product).count() == 0:
+                cats = {c.slug: c.id for c in db.query(models.Category).all()}
+                db.add_all([
+                    models.Product(store_id=store.id, category_id=cats.get("gift-boxes"), name="بوكس السعادة الملكي", description="بوكس هدايا فاخر يضم عطر ناعم، شوكولاتة وبطاقة إهداء.", price=14500, old_price=17000, stock_qty=12, image_emoji="🎁", badge="الأكثر مبيعاً", accent="pink", is_featured=True),
+                    models.Product(store_id=store.id, category_id=cats.get("flowers"), name="باقة الورد الوردي الفاخرة", description="تنسيق أنيق من الورد الجوري الوردي مع تغليف حريري.", price=9500, stock_qty=18, image_emoji="💐", badge="توصيل سريع", accent="blue", is_featured=True),
+                    models.Product(store_id=store.id, category_id=cats.get("perfumes"), name="طقم عطر هولا سيجنتشر", description="عطر زهري فاخر داخل علبة إهداء أنيقة.", price=18500, old_price=21000, stock_qty=7, image_emoji="🧴", badge="خصم خاص", accent="dark", is_featured=True),
+                    models.Product(store_id=store.id, category_id=cats.get("chocolates"), name="صندوق الشوكولاتة البلجيكية", description="تشكيلة شوكولاتة بنكهات متنوعة.", price=8200, stock_qty=25, image_emoji="🍫", accent="pink"),
+                    models.Product(store_id=store.id, category_id=cats.get("gift-boxes"), name="بوكس عيد الميلاد المميز", description="هدية متكاملة لأعياد الميلاد.", price=12000, old_price=13800, stock_qty=10, image_emoji="🎂", badge="جديد", accent="blue", is_featured=True),
+                    models.Product(store_id=store.id, category_id=cats.get("accessories"), name="طقم ساعة وإسوارة هدايا", description="طقم إكسسوارات داخل علبة مخملية.", price=16500, stock_qty=4, image_emoji="⌚", badge="كمية محدودة", accent="dark")
+                ])
+                db.commit()
         else:
-            db.query(models.Product).filter(models.Product.store_id == None).update(
-                {models.Product.store_id: default_store.id}, synchronize_session=False
-            )
+            # Retire known development-only accounts left by an older seed.
+            db.query(models.User).filter(
+                models.User.email.in_(["admin@holagifts.com", "staff@holagifts.com"])
+            ).update({models.User.is_active: False}, synchronize_session=False)
             db.commit()
     finally:
         db.close()
-
 
 def _schema_check():
     from sqlalchemy import inspect
@@ -919,10 +812,18 @@ def list_orders(
 
 
 @app.get("/api/orders/{order_number}", response_model=schemas.OrderOut)
-def get_order_by_number(order_number: str, db: Session = Depends(get_db)):
+def get_order_by_number(
+    order_number: str,
+    request: Request,
+    phone: str = Query(..., min_length=6, max_length=30),
+    db: Session = Depends(get_db),
+):
+    check_rate_limit(request, "order_tracking", max_requests=10, window_seconds=60)
     order = db.query(models.Order).filter(models.Order.order_number == order_number.strip().upper()).first()
-    if not order:
-        raise HTTPException(status_code=404, detail="الطلب غير موجود")
+    supplied_phone = "".join(ch for ch in phone if ch.isdigit())
+    saved_phone = "".join(ch for ch in (order.customer_phone if order else "") if ch.isdigit())
+    if not order or not supplied_phone or supplied_phone != saved_phone:
+        raise HTTPException(status_code=404, detail="لم يتم العثور على طلب مطابق للبيانات المدخلة")
     return order
 
 
@@ -941,7 +842,7 @@ def create_order(
     store_ids = set()
 
     for item in payload.items:
-        product = db.query(models.Product).filter(models.Product.id == item.product_id).first()
+        product = db.query(models.Product).filter(models.Product.id == item.product_id).with_for_update().first()
         if not product:
             raise HTTPException(status_code=404, detail=f"المنتج رقم {item.product_id} غير موجود")
         if product.store_id is not None:

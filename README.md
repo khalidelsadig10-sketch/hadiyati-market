@@ -1,6 +1,6 @@
-# Hola Gifts – Online Store | متجر هولا للهدايا
+# هَديّتي – Hadiyati Market
 
-منصة تجارة إلكترونية متكاملة لمتجر **Hola For Gifts (هولا للهدايا)** مصممة لتكون مشروع Portfolio احترافي وقابل للتقديم لصاحب المتجر والتطوير إلى تطبيق هاتف لاحقاً.
+منصة تجارة إلكترونية متعددة المتاجر للهدايا، بواجهة عربية RTL وواجهة API باستخدام FastAPI وتطبيق Flutter.
 
 ## المميزات الرئيسية (MVP)
 - **واجهة متجر عربية (`RTL`) متجاوبة + جاهزة كـ `PWA`**:
@@ -47,10 +47,8 @@ E:\Holla
 
 ## طريقة التشغيل
 
-### الحسابات التجريبية (بعد تشغيل الـ Backend)
-- **مدير المتجر (Admin):** `admin@holagifts.com` / `admin123`
-- **موظف الطلبات (Staff):** `staff@holagifts.com` / `staff123`
-- **العميل (Customer):** يمكنك إنشاء حساب جديد من زر **«تسجيل الدخول»** في أعلى المتجر.
+### الحسابات التجريبية
+حسابات `admin@holagifts.com` و`staff@holagifts.com` تُنشأ فقط عند تفعيل `ENABLE_DEMO_ACCOUNTS=true` في بيئة التطوير والاختبار. لا تستخدمها في الإنتاج، ولا تفعّلها على خادم عام. أنشئ حساب مدير المنصة من متغيرات `SUPERADMIN_EMAIL` و`SUPERADMIN_PASSWORD`.
 
 ### 1. تجربة الواجهة فوراً (بدون تشغيل أي سيرفر)
 افتح الملف `frontend/index.html` مباشرة في المتصفح (يعمل فوراً ببيانات تجريبية محفوظة في `localStorage`، ويتصل تلقائياً بالـ Backend إذا كان شغالاً على `http://127.0.0.1:8000`).
@@ -87,3 +85,7 @@ docker compose up --build
 ## النشر البديل عبر Northflank
 
 راجع [دليل Northflank مع TiDB](./NORTHFLANK-DEPLOY.md). يشرح إنشاء خدمة FastAPI مع الإبقاء على واجهة Cloudflare Pages وقاعدة TiDB الحالية.
+
+
+## Production deployment
+راجع [DEPLOYMENT.md](./DEPLOYMENT.md) لدليل النشر المعتمد على Northflank مع TiDB Cloud، وإعداد الأسرار وفحوصات ما قبل الإطلاق.

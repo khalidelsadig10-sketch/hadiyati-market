@@ -32,7 +32,7 @@ Northflank Developer Sandbox مجاني ويشمل حتى خدمتين ومهم�
 3. اسم الخدمة: `hadiyati-api`.
 4. اربط GitHub إذا طلب منك، ثم اختر المستودع:
    `khalidelsadig10-sketch/hadiyati-market`
-5. Branch: `master`.
+5. Branch: `production-readiness` until CI passes and the pull request is merged; use `master` after merge..
 6. Build type: **Dockerfile**.
 7. Dockerfile location: `/Dockerfile`.
 8. Build context: `/` (جذر المستودع).
@@ -56,7 +56,7 @@ Northflank Developer Sandbox مجاني ويشمل حتى خدمتين ومهم�
 |---|---|
 | `DATABASE_URL` | `mysql+pymysql://USER:PASSWORD@HOST:PORT/test` مع استبدال القيم بمعلومات TiDB الفعلية |
 | `DB_SSL` | `true` |
-| `AUTO_INIT_DB` | `false` |
+| `AUTO_INIT_DB` | `false` for the existing TiDB database; do not enable until schema compatibility and backups are verified. |
 | `ALLOWED_ORIGINS` | `https://hadiyati-market.pages.dev` |
 | `SECRET_KEY` | قيمة طويلة عشوائية خاصة بالتطبيق |
 | `SUPERADMIN_EMAIL` | بريد مدير المنصة الذي تختاره |
