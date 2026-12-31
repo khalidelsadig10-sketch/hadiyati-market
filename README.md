@@ -1,6 +1,6 @@
-# Hola Gifts – Online Store | متجر هولا للهدايا
+# هَديّتي – Hadiyati Market
 
-منصة تجارة إلكترونية متكاملة لمتجر **Hola For Gifts (هولا للهدايا)** مصممة لتكون مشروع Portfolio احترافي وقابل للتقديم لصاحب المتجر والتطوير إلى تطبيق هاتف لاحقاً.
+منصة تجارة إلكترونية متعددة المتاجر للهدايا، بواجهة عربية RTL وواجهة API باستخدام FastAPI وتطبيق Flutter.
 
 ## المميزات الرئيسية (MVP)
 - **واجهة متجر عربية (`RTL`) متجاوبة + جاهزة كـ `PWA`**:
@@ -88,4 +88,4 @@ docker compose up --build
 
 
 ## Production deployment
-راجع [DEPLOYMENT.md](./DEPLOYMENT.md) لقائمة إعدادات الإنتاج، ربط Render وواجهة Cloudflare Pages، وفحوصات ما قبل الإطلاق.
+راجع [DEPLOYMENT.md](./DEPLOYMENT.md) لدليل النشر المعتمد على Northflank مع TiDB Cloud، وإعداد الأسرار وفحوصات ما قبل الإطلاق.
