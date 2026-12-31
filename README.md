@@ -82,3 +82,8 @@ cd E:\Holla\backend
 ```powershell
 docker compose up --build
 ```
+
+
+## النشر البديل عبر Northflank
+
+راجع [دليل Northflank مع TiDB](./NORTHFLANK-DEPLOY.md). يشرح إنشاء خدمة FastAPI مع الإبقاء على واجهة Cloudflare Pages وقاعدة TiDB الحالية.
