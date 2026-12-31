@@ -806,10 +806,18 @@ def list_orders(
 
 
 @app.get("/api/orders/{order_number}", response_model=schemas.OrderOut)
-def get_order_by_number(order_number: str, db: Session = Depends(get_db)):
+def get_order_by_number(
+    order_number: str,
+    phone: str = Query(..., min_length=6, max_length=30),
+    request: Request = None,
+    db: Session = Depends(get_db),
+):
+    check_rate_limit(request, "order_tracking", max_requests=10, window_seconds=60)
     order = db.query(models.Order).filter(models.Order.order_number == order_number.strip().upper()).first()
-    if not order:
-        raise HTTPException(status_code=404, detail="الطلب غير موجود")
+    supplied_phone = "".join(ch for ch in phone if ch.isdigit())
+    saved_phone = "".join(ch for ch in (order.customer_phone if order else "") if ch.isdigit())
+    if not order or not supplied_phone or supplied_phone != saved_phone:
+        raise HTTPException(status_code=404, detail="لم يتم العثور على طلب مطابق للبيانات المدخلة")
     return order
 
 
